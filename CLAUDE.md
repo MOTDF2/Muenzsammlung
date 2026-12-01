@@ -29,7 +29,7 @@
 | `CLAUDE.md` | Diese Datei |
 
 ## Pflicht bei jeder Änderung
-1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v24` → v25 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
+1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v25` → v26 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
 2. Syntaxprüfung des JS (z. B. `node --check` auf den extrahierten Script-Block).
 3. Wenn möglich Browsertest in iPhone-Grösse (Playwright, ca. 390×844).
 4. Offen sagen, was nicht getestet werden konnte. iOS-Verhalten (Safe-Area, Homescreen-App, Tastatur) ist in der Entwicklungsumgebung nicht testbar.
@@ -42,7 +42,7 @@ Speicher: IndexedDB, DB `muenzkabinettDB`, Object Store `kv`. Zugriff nur über 
 | Key | Inhalt |
 |---|---|
 | `coins:collection` | Array von Münzen |
-| `settings:missingRange` | `{from, to}` (Sollbereich, Jahre) |
+| `settings:missingRange` | `{from, to}` (Sollbereich, Jahre). `to: null` = immer aktuelles Jahr. Ältere Werte mit fester Zahl bleiben gültig. |
 | `settings:theme` | `'light'` oder `'dark'` |
 | `stats:valueHistory` | Array `{date:'YYYY-MM-DD', value:<CHF>}`, max. 365, ein Punkt pro Tag |
 
@@ -51,7 +51,9 @@ Münze (`createEmptyCoin`):
 - Ältere Datensätze können Altfelder enthalten (material, kaufpreisChf, marktwertChf, fotos, anzahl …). Sie werden nicht verwendet und bleiben unangetastet (keine automatische Bereinigung).
 
 Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingRange}}`.
-- `missingRange` ist optional beim Wiederherstellen (ältere Backups ohne dieses Feld bleiben gültig, der aktuelle Sollbereich bleibt dann unverändert).
+- Erstellen über das Teilen-Menü (`navigator.share({ files })`, ohne `title`/`text`). Fallback: Datei-Download. Die Daten werden nach jeder Änderung vorab bereitgehalten (`backupSource`), damit `share` synchron im Tipp-Handler läuft.
+- `missingRange` ist optional beim Wiederherstellen (ältere Backups ohne dieses Feld bleiben gültig, der aktuelle Sollbereich bleibt dann unverändert). `to` darf `null` sein (= aktuelles Jahr).
+- Prüfung beim Wiederherstellen: fehlende `version` = 1, höhere als `BACKUP_VERSION` wird abgelehnt. Münzen nur mit bekanntem Nominal und ganzzahligem Jahrgang innerhalb der Jahrgangsgrenzen; Dubletten werden verworfen (erster Eintrag bleibt), fehlende `id` wird ergänzt, Altfelder bleiben. Wertverlauf nur mit gültigem Datum und Zahl. `theme` nur `light`/`dark`. Anzahl übersprungener Einträge steht im Bestätigungsdialog.
 - Abwärtskompatibilität: Neue Felder immer optional behandeln. Alte Daten und alte Backups müssen weiter ladbar bleiben. Bei Strukturänderungen `version` erhöhen und eine Migration beim Laden/Wiederherstellen einbauen.
 - DB-Name und Keys nie ändern, sonst gehen Daten "verloren".
 
@@ -62,7 +64,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Gesamtwert = Summe der effektiven Werte.
 - Pro Kombination (Nominal, Jahrgang) maximal 1 Münze: keine Dubletten, keine Anzahl. Prüfung im Formular und beim Speichern. Der Mehrfach-Modus überspringt Duplikate mit Meldung.
 - Jahrgangsgrenzen: min. 1850 (`JAHRGANG_MIN`), max. aktuelles Jahr (`JAHRGANG_MAX`).
-- Sollbereich: Standard 1850 bis aktuelles Jahr, unter "Mehr" einstellbar. Er steuert Dashboard-Fortschritt, Fehlende, Statistik und das Jahrgangsraster in "Neue Münze".
+- Sollbereich: Standard 1850 bis aktuelles Jahr, unter "Mehr" einstellbar, nur innerhalb der Jahrgangsgrenzen. "Bis Jahr" leer = immer aktuelles Jahr (wächst beim Jahreswechsel mit). Er steuert Dashboard-Fortschritt, Fehlende, Statistik und das Jahrgangsraster in "Neue Münze".
 - Fortschritt je Münztyp = vorhandene / Jahre im Sollbereich. Der Gesamtfortschritt steht oberhalb davon.
 - "Fehlende" = Jahre im Sollbereich ohne Münze.
 - Ansichten und Navigation:
@@ -72,7 +74,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Sammlung: 7 Spalten (je Nominal), Jahrgänge absteigend, in der Kachel nur der Jahrgang. Suche und Filter (Nominal, Jahr von/bis). Suchleiste und Spaltenköpfe bleiben fix, nur die Jahrgänge scrollen. Scrollbalken ausgeblendet.
 - Fehlende: 7 Spalten, neueste Jahre zuoberst. Spaltenköpfe bleiben fix. Gleicher Kachelabstand, nur beim Dekadenwechsel (9→10) doppelter Abstand.
 - Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten). Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen.
-- Statistik: Wertverlauf (ab 2 Datenpunkten) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).
+- Statistik: Wertverlauf (ab 2 Datenpunkten, Tagesschlüssel in lokaler Zeit über `localDateKey()`, nicht UTC) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).
 - Entfernt, nicht wieder einbauen: Wunschliste, Fotos, Bemerkungen, Material/Merkmale, Bewertung, Gewinn/Verlust, Auswertungen, Kachel "Münztypen", "Zuletzt hinzugefügt".
 - Titel in der Kopfzeile überall nur "Münzsammlung", immer fix.
 - Schrift: Aptos als erste Wahl, Fallback Segoe UI / system-ui / -apple-system. Aptos ist nicht einbettbar und auf dem iPhone nicht vorhanden, dort greift der Fallback.
@@ -85,7 +87,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Keine Schlüssel, Passwörter oder persönlichen Daten im Repo (öffentlich).
 - Alles in einer `index.html`, ausser es gibt einen guten Grund.
 - Teilen unter iOS: `navigator.share({ files })` ohne `title` und `text`.
-- Service Worker: network-first für `index.html`/`manifest.json`, cache-first für Icons, `skipWaiting` + `clients.claim`. Beim fetch von `index.html` `cache: 'no-store'` verwenden (siehe offene Punkte).
+- Service Worker: network-first für `index.html`/`manifest.json`, cache-first für Icons, `skipWaiting` + `clients.claim`. Beim fetch von `index.html` `cache: 'no-store'` verwenden (Abruf per URL, nur erfolgreiche Antworten cachen).
 
 ## iOS-Erkenntnisse
 - `apple-mobile-web-app-status-bar-style` = `default`, weil `black-translucent` seit iOS 26.1 fehlerhaft ist.
@@ -103,11 +105,10 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Ob Web-App-Daten im iCloud-Backup landen, ist schwach dokumentiert. Nicht darauf verlassen, JSON-Backup nutzen.
 
 ## Bekannte offene Punkte und Einschränkungen
-- Abweichungen Code gegenüber den Vorgaben oben (noch nicht behoben):
-  - `status-bar-style` steht im Code auf `black-translucent` (Vorgabe: `default`).
-  - Viewport hat kein `maximum-scale=1`, `touch-action: manipulation` nicht gefunden.
-  - `sw.js` ruft `fetch(event.request)` ohne `cache: 'no-store'` auf.
-  - Backup wird als Datei-Download erzeugt, nicht per `navigator.share`.
+- Seit v25 umgestellt, auf dem iPhone noch nicht bestätigt:
+  - `status-bar-style` = `default` (vorher `black-translucent`). Topbar-Position unter der Statusleiste prüfen.
+  - Backup per Teilen-Menü.
+- Ein vor v25 gespeicherter Sollbereich hat eine feste "Bis"-Zahl. Er wächst erst mit, wenn "Bis Jahr" einmal geleert und gespeichert wird.
 - Layout, nie bestätigt gelöst:
   - Fusszeile in "Sammlung" vs. andere Ansichten.
   - Wandernde Sticky-Köpfe.
