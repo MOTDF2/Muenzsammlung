@@ -6,7 +6,7 @@
 // Verbindung auf den Cache zurückfallen). Reine Assets (Icons) bleiben
 // Cache-First, da sie sich praktisch nie ändern. So kommen Updates zuverlässig
 // an, auch wenn die App bereits als Homescreen-Icon installiert ist.
-const CACHE_NAME = 'muenzsammlung-v24';
+const CACHE_NAME = 'muenzsammlung-v25';
 const NETWORK_FIRST = ['./', './index.html', './manifest.json'];
 const ASSETS = [
   './',
@@ -41,10 +41,15 @@ function isNetworkFirstRequest(request){
 self.addEventListener('fetch', (event) => {
   if(isNetworkFirstRequest(event.request)){
     event.respondWith(
-      fetch(event.request)
+      // cache: 'no-store' umgeht den HTTP-Cache des Browsers, damit Updates
+      // sofort ankommen. Abruf per URL, weil ein Request mit mode 'navigate'
+      // nicht in allen Browsern mit zusätzlichen Optionen kopiert werden kann.
+      fetch(event.request.url, { cache: 'no-store', credentials: 'same-origin' })
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          if(response.ok){
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
           return response;
         })
         .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
