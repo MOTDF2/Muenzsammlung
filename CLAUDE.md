@@ -1,0 +1,116 @@
+# CLAUDE.md – Münzsammlung
+
+## Kurzbeschreibung
+- Private Schweizer Münzsammlungs-App, nur für den Eigengebrauch des Besitzers.
+- Zielgerät: iPhone, installiert als PWA auf dem Homescreen (Safari → "Zum Home-Bildschirm").
+- Hosting: GitHub Pages, https://motdf2.github.io/Muenzsammlung/ (Repo `Muenzsammlung`, Branch `main`). Das Repo ist öffentlich (Free-Plan).
+- Daten: nur lokal auf dem Gerät (IndexedDB), komplett offline nutzbar.
+- Kein Login, kein Server, kein Tracking, keine externen Dienste.
+
+## Sprache und Stil
+- Sprache: Deutsch (de-CH). Schweizer Schreibweise: ss statt ß.
+- Währung CHF, metrische Einheiten. Zahlenformat über `toLocaleString('de-CH')`.
+- Antworten: sachlich, direkt, in Stichpunkten. Keine Floskeln.
+- Bei Unsicherheit nachfragen, nicht raten.
+- Logikfehler oder Widersprüche in Vorgaben zuerst melden, mit Optionen. Erst danach weiterarbeiten.
+- Nach jeder Änderung eine kurze Zusammenfassung:
+  - Was wurde geändert?
+  - Wie wurde getestet?
+  - Was muss der Nutzer noch tun (z. B. Dateien auf GitHub hochladen)?
+- Bei Updates nur die geänderten Dateien nennen bzw. liefern (kein ZIP, keine unveränderten Dateien).
+
+## Dateien
+| Datei | Zweck |
+|---|---|
+| `index.html` | Gesamte App (HTML, CSS, JS inline) |
+| `sw.js` | Service Worker: Offline-Cache, Update-Logik |
+| `manifest.json` | PWA-Manifest (Name, Icons, Farben, standalone, portrait) |
+| `icon-192.png`, `icon-512.png` | App-Icons |
+| `CLAUDE.md` | Diese Datei |
+
+## Pflicht bei jeder Änderung
+1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v24` → v25 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
+2. Syntaxprüfung des JS (z. B. `node --check` auf den extrahierten Script-Block).
+3. Wenn möglich Browsertest in iPhone-Grösse (Playwright, ca. 390×844).
+4. Offen sagen, was nicht getestet werden konnte. iOS-Verhalten (Safe-Area, Homescreen-App, Tastatur) ist in der Entwicklungsumgebung nicht testbar.
+5. Nur die nötigen Dateien ändern.
+6. Wird eine Funktion entfernt, alle Reste aufräumen (HTML, CSS, JS, Events, Storage-Keys, Texte).
+
+## Datenmodell
+Speicher: IndexedDB, DB `muenzkabinettDB`, Object Store `kv`. Zugriff nur über `Storage.get(key)` / `Storage.set(key, value)`.
+
+| Key | Inhalt |
+|---|---|
+| `coins:collection` | Array von Münzen |
+| `settings:missingRange` | `{from, to}` (Sollbereich, Jahre) |
+| `settings:theme` | `'light'` oder `'dark'` |
+| `stats:valueHistory` | Array `{date:'YYYY-MM-DD', value:<CHF>}`, max. 365, ein Punkt pro Tag |
+
+Münze (`createEmptyCoin`):
+- `id` (UUID), `land` ('Schweiz'), `nominalwert` (Label, z. B. "5 Rappen"), `jahrgang` (Zahl), `muenztyp` ('Umlaufmünze'), `erstelltAm` (ISO-String).
+- Ältere Datensätze können Altfelder enthalten (material, kaufpreisChf, marktwertChf, fotos, anzahl …). Sie werden nicht verwendet und bleiben unangetastet (keine automatische Bereinigung).
+
+Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingRange}}`.
+- `missingRange` ist optional beim Wiederherstellen (ältere Backups ohne dieses Feld bleiben gültig, der aktuelle Sollbereich bleibt dann unverändert).
+- Abwärtskompatibilität: Neue Felder immer optional behandeln. Alte Daten und alte Backups müssen weiter ladbar bleiben. Bei Strukturänderungen `version` erhöhen und eine Migration beim Laden/Wiederherstellen einbauen.
+- DB-Name und Keys nie ändern, sonst gehen Daten "verloren".
+
+## Fachregeln (nicht ohne Rückfrage ändern)
+- Nominale (`SWISS_COIN_TYPES`): 5 Rappen, 10 Rappen, 20 Rappen, ½ Franken, 1 Franken, 2 Franken, 5 Franken. Nur Umlaufmünzen.
+- Nennwerte in CHF (`FACE_VALUE_CHF`): 0.05 / 0.10 / 0.20 / 0.50 / 1.00 / 2.00 / 5.00.
+- Effektiver Wert einer Münze = Nennwert (`effectiveValue`). Es gibt keinen Marktwert, keinen Kaufpreis, keinen Gewinn/Verlust.
+- Gesamtwert = Summe der effektiven Werte.
+- Pro Kombination (Nominal, Jahrgang) maximal 1 Münze: keine Dubletten, keine Anzahl. Prüfung im Formular und beim Speichern. Der Mehrfach-Modus überspringt Duplikate mit Meldung.
+- Jahrgangsgrenzen: min. 1850 (`JAHRGANG_MIN`), max. aktuelles Jahr (`JAHRGANG_MAX`).
+- Sollbereich: Standard 1850 bis aktuelles Jahr, unter "Mehr" einstellbar. Er steuert Dashboard-Fortschritt, Fehlende, Statistik und das Jahrgangsraster in "Neue Münze".
+- Fortschritt je Münztyp = vorhandene / Jahre im Sollbereich. Der Gesamtfortschritt steht oberhalb davon.
+- "Fehlende" = Jahre im Sollbereich ohne Münze.
+- Ansichten und Navigation:
+  - Tabs: Übersicht, Sammlung, Fehlende, Mehr.
+  - Statistiken nur über den Link auf der Übersicht erreichbar (kein Tab).
+  - FAB "+" nur in Sammlung (Kupferfarbe, dunkler).
+- Sammlung: 7 Spalten (je Nominal), Jahrgänge absteigend, in der Kachel nur der Jahrgang. Suche und Filter (Nominal, Jahr von/bis). Suchleiste und Spaltenköpfe bleiben fix, nur die Jahrgänge scrollen. Scrollbalken ausgeblendet.
+- Fehlende: 7 Spalten, neueste Jahre zuoberst. Spaltenköpfe bleiben fix. Gleicher Kachelabstand, nur beim Dekadenwechsel (9→10) doppelter Abstand.
+- Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten). Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen.
+- Statistik: Wertverlauf (ab 2 Datenpunkten) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).
+- Entfernt, nicht wieder einbauen: Wunschliste, Fotos, Bemerkungen, Material/Merkmale, Bewertung, Gewinn/Verlust, Auswertungen, Kachel "Münztypen", "Zuletzt hinzugefügt".
+- Titel in der Kopfzeile überall nur "Münzsammlung", immer fix.
+- Schrift: Aptos als erste Wahl, Fallback Segoe UI / system-ui / -apple-system. Aptos ist nicht einbettbar und auf dem iPhone nicht vorhanden, dort greift der Fallback.
+- Design: Kupfer `#B5652D` / `#8A4C20` (Dark Mode `#D68A4C` / `#B5692B`), Hell-/Dunkelmodus per Schalter oben rechts.
+- Exporte: CSV (Semikolon, BOM), Excel als HTML-Tabelle mit `.xls`-Endung, PDF per `window.print()`. Spalten: Land, Nominalwert, Jahrgang, Münztyp, Effektiver Wert (CHF).
+- Backup: JSON in "Mehr". Wiederherstellen überschreibt nach Bestätigung alle Daten.
+
+## Technische Grundregeln
+- Keine CDN-Abhängigkeiten. Bibliotheken, falls je nötig, lokal im Repo.
+- Keine Schlüssel, Passwörter oder persönlichen Daten im Repo (öffentlich).
+- Alles in einer `index.html`, ausser es gibt einen guten Grund.
+- Teilen unter iOS: `navigator.share({ files })` ohne `title` und `text`.
+- Service Worker: network-first für `index.html`/`manifest.json`, cache-first für Icons, `skipWaiting` + `clients.claim`. Beim fetch von `index.html` `cache: 'no-store'` verwenden (siehe offene Punkte).
+
+## iOS-Erkenntnisse
+- `apple-mobile-web-app-status-bar-style` = `default`, weil `black-translucent` seit iOS 26.1 fehlerhaft ist.
+- Höhen nicht per `100vh`/`100dvh`/`svh`/`innerHeight` lösen (mehrfach gescheitert, ebenso Flex-/Grid-Shell und fixed main). Funktionierendes Rezept:
+  - Topbar und Tabbar `position:fixed` mit Safe-Area-Padding.
+  - Ihre Höhen per JS messen (`--topbar-h`, `--tabbar-h`) und als Body-Padding setzen.
+  - Messung auch bei `resize`, `orientationchange`, `pageshow`, `visibilitychange` und `document.fonts.ready`.
+  - Sticky-Unterköpfe mit `top:var(--topbar-h)`.
+  - Fade-Animation nur über `opacity`.
+- Eingabefelder mindestens 16 px (global für input/select/textarea und `.search-input` gesetzt), sonst zoomt iOS hinein.
+- Zoom unterbinden: `maximum-scale=1` im Viewport und `touch-action: manipulation`.
+- Fokus synchron im Tipp-Handler setzen (nicht in Timeouts), sonst öffnet iOS die Tastatur nicht.
+- Bei Layoutproblemen zuerst nach Screenshot und iOS-Version fragen. Nicht auf Cache tippen, ohne es zu prüfen.
+- Safari-Tab und Homescreen-App haben getrennte Speicher. Daten aus dem Tab sind in der installierten App nicht sichtbar.
+- Ob Web-App-Daten im iCloud-Backup landen, ist schwach dokumentiert. Nicht darauf verlassen, JSON-Backup nutzen.
+
+## Bekannte offene Punkte und Einschränkungen
+- Abweichungen Code gegenüber den Vorgaben oben (noch nicht behoben):
+  - `status-bar-style` steht im Code auf `black-translucent` (Vorgabe: `default`).
+  - Viewport hat kein `maximum-scale=1`, `touch-action: manipulation` nicht gefunden.
+  - `sw.js` ruft `fetch(event.request)` ohne `cache: 'no-store'` auf.
+  - Backup wird als Datei-Download erzeugt, nicht per `navigator.share`.
+- Layout, nie bestätigt gelöst:
+  - Fusszeile in "Sammlung" vs. andere Ansichten.
+  - Wandernde Sticky-Köpfe.
+  - Verschobenes Layout nach längerer Pause.
+- Nicht gebaut: Backup per Teilen-Menü plus Erinnerung beim Start, wenn das Backup älter als ca. 14 Tage ist. Nur vorgeschlagen, nicht beauftragt.
+- Kein automatisches Backup in die Dateien-App und kein Hintergrund-Sync möglich (Kenntnisstand, nicht aktuell geprüft).

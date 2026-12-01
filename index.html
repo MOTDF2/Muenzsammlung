@@ -194,7 +194,7 @@
   }
   .search-input{
     flex:1; background:var(--surface); border:1px solid var(--border); border-radius:12px;
-    padding:11px 14px; font-size:14px; color:var(--ink); font-family:var(--font-main);
+    padding:11px 14px; font-size:16px; color:var(--ink); font-family:var(--font-main);
   }
   .search-input:focus{outline:2px solid var(--copper); outline-offset:1px;}
   .search-input::placeholder{color:var(--ink-soft);}
@@ -278,11 +278,10 @@
   }
   input, select, textarea{
     width:100%; background:var(--surface); border:1px solid var(--border); border-radius:10px;
-    padding:9px 11px; font-size:14px; color:var(--ink); font-family:var(--font-main);
+    padding:9px 11px; font-size:16px; color:var(--ink); font-family:var(--font-main);
   }
   input:focus, select:focus, textarea:focus{outline:2px solid var(--copper); outline-offset:1px;}
   textarea{resize:vertical; min-height:60px;}
-  #range-from, #range-to{font-size:16px;}
 
   .sheet-actions{
     display:flex; gap:10px; margin-top:18px;
@@ -620,7 +619,7 @@
 
     <div class="section-title"><h2>Backup</h2></div>
     <div class="hint-box">
-      Das Backup enthält deine komplette Sammlung und den Wertverlauf – im Gegensatz zu CSV/Excel/PDF also vollständig wiederherstellbar.
+      Das Backup enthält deine komplette Sammlung, den Wertverlauf und den Sollbereich – im Gegensatz zu CSV/Excel/PDF also vollständig wiederherstellbar.
     </div>
     <div class="export-actions">
       <button type="button" class="btn btn-secondary export-btn" id="backupCreateBtn">Backup erstellen</button>
@@ -631,6 +630,11 @@
     <div class="section-title"><h2>Darstellung</h2></div>
     <div class="placeholder-view" style="padding:16px 0; text-align:left;">
       <p>Dark/Light Mode ist oben rechts im Header verfügbar.</p>
+    </div>
+
+    <div class="section-title"><h2>App-Version</h2></div>
+    <div class="placeholder-view" style="padding:16px 0; text-align:left;">
+      <p id="appVersion">–</p>
     </div>
   </section>
 
@@ -1541,6 +1545,7 @@ document.getElementById('backupCreateBtn').addEventListener('click', async () =>
       coins: await loadCoins(),
       valueHistory: (await Storage.get(VALUE_HISTORY_KEY)) || [],
       theme: (await Storage.get('settings:theme')) || 'light',
+      missingRange: await loadMissingRange(),
     }
   };
   downloadBlob(
@@ -1583,11 +1588,16 @@ document.getElementById('backupFileInput').addEventListener('change', async (e) 
   await saveCoins(parsed.data.coins);
   await Storage.set(VALUE_HISTORY_KEY, Array.isArray(parsed.data.valueHistory) ? parsed.data.valueHistory : []);
   if(parsed.data.theme) await applyTheme(parsed.data.theme);
+  const mr = parsed.data.missingRange;
+  if(mr && Number.isFinite(mr.from) && Number.isFinite(mr.to) && mr.from <= mr.to){
+    await Storage.set(MISSING_RANGE_KEY, { from: mr.from, to: mr.to });
+  }
 
   await renderDashboard();
   await renderSammlung();
   await renderFehlende();
   await renderStatistiken();
+  await renderRangeSettings();
 
   alert('Backup wurde wiederhergestellt.');
 });
@@ -1638,6 +1648,22 @@ if(document.fonts && document.fonts.ready){
 }
 
 /* ======================================================
+   APP-VERSION (aus dem Cache-Namen des Service Workers, damit
+   nur eine Stelle gepflegt werden muss: CACHE_NAME in sw.js)
+   ====================================================== */
+async function renderAppVersion(){
+  const el = document.getElementById('appVersion');
+  try{
+    const keys = await caches.keys();
+    const names = keys.filter(k => /^muenzsammlung-v\d+$/.test(k))
+      .sort((a, b) => Number(b.split('-v')[1]) - Number(a.split('-v')[1]));
+    el.textContent = names.length ? 'Version ' + names[0].split('-v')[1] : 'Version unbekannt (noch nicht installiert)';
+  }catch(e){
+    el.textContent = 'Version unbekannt';
+  }
+}
+
+/* ======================================================
    INIT
    ====================================================== */
 async function init(){
@@ -1650,6 +1676,7 @@ async function init(){
   await renderFehlende();
   await renderStatistiken();
   await renderRangeSettings();
+  await renderAppVersion();
 }
 init();
 
