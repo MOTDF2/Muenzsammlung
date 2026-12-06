@@ -47,6 +47,7 @@
   *{box-sizing:border-box; margin:0; padding:0;}
   html, body{margin:0; padding:0;}
   html{touch-action:manipulation; scrollbar-width:none;}
+  [hidden]{display:none !important;}
   *{scrollbar-width:none;}
   ::-webkit-scrollbar{display:none;}
   body{
@@ -354,7 +355,10 @@
   }
   .year-chip.owned{background:var(--copper); color:#fff; border-color:var(--copper);}
   .fehlende-col .year-chip{padding:5px 2px;}
-  .fehlende-col .year-chip.missing{color:var(--ink-soft);}
+  .fehlende-col .year-chip.missing{color:var(--ink-soft); cursor:pointer;}
+  .fehlende-col .year-chip.missing:active{background:var(--copper-soft);}
+  .reminder-btn{width:100%; margin-top:10px;}
+  .info-line{font-size:12.5px; color:var(--ink-soft); margin:-6px 0 14px;}
   .fehlende-col .year-chip.decade-gap{margin-top:5px;}
 
   /* --- Münztyp-Kacheln (Neue Münze) --- */
@@ -449,6 +453,11 @@
 
   <!-- DASHBOARD -->
   <section class="view active" id="view-dashboard">
+    <div class="hint-box" id="backupReminder" hidden>
+      <div id="backupReminderText"></div>
+      <button type="button" class="btn btn-primary reminder-btn" id="backupReminderBtn">Backup erstellen</button>
+    </div>
+
     <div class="hero-card">
       <div class="hero-label">Gesamtwert der Sammlung</div>
       <div class="hero-value"><span class="ccy">CHF</span><span id="totalValue">0.00</span></div>
@@ -579,16 +588,33 @@
       <button type="button" class="btn btn-secondary export-btn" id="exportCsvBtn">CSV exportieren</button>
       <button type="button" class="btn btn-secondary export-btn" id="exportExcelBtn">Excel exportieren</button>
       <button type="button" class="btn btn-secondary export-btn" id="exportPdfBtn">PDF exportieren</button>
+      <button type="button" class="btn btn-secondary export-btn" id="exportMissingBtn">Fehlende-Liste teilen</button>
     </div>
 
     <div class="section-title"><h2>Backup</h2></div>
     <div class="hint-box">
-      Das Backup enthält deine komplette Sammlung, den Wertverlauf und den Sollbereich – im Gegensatz zu CSV/Excel/PDF also vollständig wiederherstellbar.
+      Das Backup enthält deine komplette Sammlung, den Wertverlauf, den Sollbereich und die Erinnerungseinstellung – im Gegensatz zu CSV/Excel/PDF also vollständig wiederherstellbar.
     </div>
     <div class="export-actions">
       <button type="button" class="btn btn-secondary export-btn" id="backupCreateBtn">Backup erstellen</button>
       <button type="button" class="btn btn-secondary export-btn" id="backupRestoreBtn">Backup wiederherstellen</button>
       <input type="file" id="backupFileInput" accept="application/json,.json" hidden>
+    </div>
+    <p class="info-line" id="lastBackupInfo">–</p>
+
+    <div class="section-title"><h2>Backup-Erinnerung</h2></div>
+    <div class="hint-box">
+      Ist das letzte Backup älter als die eingestellte Anzahl Tage, erscheint auf der Übersicht ein Hinweis. 0 = keine Erinnerung.
+    </div>
+    <div class="field-row">
+      <div>
+        <label for="reminder-days">Erinnern nach Tagen</label>
+        <input type="number" id="reminder-days" inputmode="numeric" min="0" max="365" placeholder="14">
+      </div>
+      <div></div>
+    </div>
+    <div class="export-actions">
+      <button type="button" class="btn btn-primary export-btn" id="reminderSaveBtn">Erinnerung speichern</button>
     </div>
 
     <div class="section-title"><h2>Darstellung</h2></div>
@@ -808,6 +834,7 @@ async function renderDashboard(){
 
   await recordValueSnapshot(totalValue);
   await refreshBackupSource();
+  await renderBackupReminder();
 
   const range = await loadMissingRange();
   const progressList = document.getElementById('progressList');
@@ -1036,11 +1063,13 @@ async function loadMissingRangeSetting(){
 }
 
 // Wirksamer Bereich mit konkreten Jahren, immer innerhalb JAHRGANG_MIN..JAHRGANG_MAX.
-async function loadMissingRange(){
-  const setting = await loadMissingRangeSetting();
+function effectiveRange(setting){
   const to = setting.to == null ? JAHRGANG_MAX : clampYear(setting.to);
   const from = Math.min(clampYear(setting.from), to);
   return { from, to };
+}
+async function loadMissingRange(){
+  return effectiveRange(await loadMissingRangeSetting());
 }
 
 function computeSeriesProgress(denomLabel, range, coins){
@@ -1076,13 +1105,41 @@ async function renderFehlende(){
       <div class="fehlende-col">
         ${yearsDesc.map((y, idx) => {
           const isDecadeBoundary = idx !== 0 && y.year % 10 === 9;
-          return `<div class="year-chip ${y.owned ? 'owned' : 'missing'}${isDecadeBoundary ? ' decade-gap' : ''}">${y.year}</div>`;
+          const data = y.owned ? '' : ` data-nominal="${t.label}" data-year="${y.year}"`;
+          return `<div class="year-chip ${y.owned ? 'owned' : 'missing'}${isDecadeBoundary ? ' decade-gap' : ''}"${data}>${y.year}</div>`;
         }).join('')}
       </div>`;
   }).join('');
 
   document.getElementById('statMissing').textContent = totalMissingAcrossAll;
 }
+
+// Fehlendes Jahr antippen -> nach Bestätigung direkt erfassen.
+document.getElementById('fehlendeColumns').addEventListener('click', async (e) => {
+  const chip = e.target.closest('.year-chip.missing');
+  if(!chip) return;
+  const nominal = chip.dataset.nominal;
+  const year = Number(chip.dataset.year);
+  if(!(nominal in FACE_VALUE_CHF) || !Number.isInteger(year)) return;
+  if(!confirm(`${nominal} ${year} zur Sammlung hinzufügen?`)) return;
+
+  const scrollY = window.scrollY;
+  const coins = await loadCoins();
+  if(coins.some(c => c.nominalwert === nominal && c.jahrgang === year)){
+    alert(`${nominal} ${year} ist bereits in der Sammlung erfasst.`);
+  } else {
+    const coin = createEmptyCoin();
+    coin.nominalwert = nominal;
+    coin.jahrgang = year;
+    coins.push(coin);
+    await saveCoins(coins);
+  }
+  await renderSammlung();
+  await renderDashboard();
+  await renderFehlende();
+  await renderStatistiken();
+  window.scrollTo(0, scrollY);
+});
 
 /* ======================================================
    STATISTIKEN
@@ -1540,7 +1597,27 @@ async function refreshBackupSource(){
     coins: await loadCoins(),
     valueHistory: (await Storage.get(VALUE_HISTORY_KEY)) || [],
     missingRange: await loadMissingRangeSetting(),
+    backupReminderDays: await loadReminderDays(),
   };
+}
+
+// Datei über das Teilen-Menü ausgeben, sonst herunterladen.
+// Muss im Tipp-Handler OHNE vorheriges await aufgerufen werden (iOS verlangt
+// eine frische Nutzeraktion). Ergebnis: 'shared', 'downloaded' oder 'aborted'.
+async function shareOrDownload(content, filename, mimeType){
+  let file = null;
+  try{ file = new File([content], filename, { type: mimeType }); }catch(e){ file = null; }
+  if(file && navigator.canShare && navigator.canShare({ files: [file] })){
+    try{
+      await navigator.share({ files: [file] });
+      return 'shared';
+    }catch(err){
+      if(err && err.name === 'AbortError') return 'aborted'; // Nutzer hat abgebrochen
+      console.error('Teilen fehlgeschlagen, Download als Ersatz:', err);
+    }
+  }
+  downloadBlob(content, filename, mimeType);
+  return 'downloaded';
 }
 
 function buildBackupJson(src){
@@ -1553,34 +1630,148 @@ function buildBackupJson(src){
       valueHistory: src.valueHistory,
       theme,
       missingRange: src.missingRange,
+      backupReminderDays: src.backupReminderDays,
     }
   }, null, 2);
 }
 
-document.getElementById('backupCreateBtn').addEventListener('click', async () => {
+async function createBackup(){
   const filename = `muenzsammlung_backup_${localDateKey()}.json`;
 
   if(backupSource){
-    const json = buildBackupJson(backupSource);
-    let file = null;
-    try{ file = new File([json], filename, { type: 'application/json' }); }catch(e){ file = null; }
-
-    if(file && navigator.canShare && navigator.canShare({ files: [file] })){
-      try{
-        await navigator.share({ files: [file] });
-        return;
-      }catch(err){
-        if(err && err.name === 'AbortError') return; // Nutzer hat abgebrochen
-        console.error('Teilen fehlgeschlagen, Download als Ersatz:', err);
-      }
-    }
-    downloadBlob(json, filename, 'application/json');
+    const result = await shareOrDownload(buildBackupJson(backupSource), filename, 'application/json');
+    if(result !== 'aborted') await markBackupDone();
     return;
   }
 
   // Daten noch nicht bereit (sollte praktisch nicht vorkommen): Download.
   await refreshBackupSource();
   downloadBlob(buildBackupJson(backupSource), filename, 'application/json');
+  await markBackupDone();
+}
+document.getElementById('backupCreateBtn').addEventListener('click', createBackup);
+document.getElementById('backupReminderBtn').addEventListener('click', createBackup);
+
+/* ======================================================
+   BACKUP-ERINNERUNG
+   settings:lastBackup = 'YYYY-MM-DD' (lokal) des letzten erstellten
+   Backups, gehört zum Gerät und kommt nicht ins Backup.
+   settings:backupReminderDays = Tage bis zur Erinnerung, 0 = aus.
+   ====================================================== */
+const LAST_BACKUP_KEY = 'settings:lastBackup';
+const REMINDER_DAYS_KEY = 'settings:backupReminderDays';
+const DEFAULT_REMINDER_DAYS = 14;
+const MAX_REMINDER_DAYS = 365;
+
+function isValidReminderDays(v){
+  return Number.isInteger(v) && v >= 0 && v <= MAX_REMINDER_DAYS;
+}
+async function loadReminderDays(){
+  const v = await Storage.get(REMINDER_DAYS_KEY);
+  return isValidReminderDays(v) ? v : DEFAULT_REMINDER_DAYS;
+}
+async function loadLastBackup(){
+  const v = await Storage.get(LAST_BACKUP_KEY);
+  return (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
+}
+function daysBetweenKeys(a, b){
+  const toUtc = (k) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((toUtc(b) - toUtc(a)) / 86400000);
+}
+function agoText(days){
+  if(days <= 0) return 'heute';
+  if(days === 1) return 'vor 1 Tag';
+  return `vor ${days} Tagen`;
+}
+function formatDateKey(k){
+  const [y, m, d] = k.split('-');
+  return `${d}.${m}.${y}`;
+}
+
+async function renderBackupReminder(){
+  const days = await loadReminderDays();
+  const last = await loadLastBackup();
+  const coinCount = backupSource ? backupSource.coins.length : (await loadCoins()).length;
+  const age = last ? daysBetweenKeys(last, localDateKey()) : null;
+
+  document.getElementById('lastBackupInfo').textContent = last
+    ? `Letztes Backup: ${formatDateKey(last)} (${agoText(age)})`
+    : 'Auf diesem Gerät wurde noch kein Backup erstellt.';
+  const input = document.getElementById('reminder-days');
+  if(document.activeElement !== input) input.value = days;
+
+  const due = days > 0 && coinCount > 0 && (last == null || age >= days);
+  document.getElementById('backupReminder').hidden = !due;
+  if(due){
+    document.getElementById('backupReminderText').textContent = last
+      ? `Letztes Backup ${agoText(age)}. Deine Daten liegen nur auf diesem Gerät – bitte neu sichern.`
+      : 'Noch kein Backup erstellt. Deine Daten liegen nur auf diesem Gerät – bitte sichern.';
+  }
+}
+
+async function markBackupDone(){
+  await Storage.set(LAST_BACKUP_KEY, localDateKey());
+  await renderBackupReminder();
+}
+
+document.getElementById('reminderSaveBtn').addEventListener('click', async () => {
+  const raw = document.getElementById('reminder-days').value.trim();
+  const days = raw === '' ? DEFAULT_REMINDER_DAYS : Number(raw);
+  if(!isValidReminderDays(days)){
+    alert(`Bitte eine ganze Zahl zwischen 0 und ${MAX_REMINDER_DAYS} eingeben.`);
+    return;
+  }
+  await Storage.set(REMINDER_DAYS_KEY, days);
+  if(backupSource) backupSource.backupReminderDays = days;
+  document.getElementById('reminder-days').value = days;
+  await renderBackupReminder();
+  alert(days === 0 ? 'Backup-Erinnerung ausgeschaltet.' : `Erinnerung nach ${days} Tagen gespeichert.`);
+});
+
+/* ======================================================
+   FEHLENDE-LISTE TEILEN (Textdatei, z. B. für Münzbörse)
+   Wird synchron aus backupSource erzeugt, damit das Teilen-Menü
+   im Tipp-Handler öffnet.
+   ====================================================== */
+function formatYearRuns(years){
+  const runs = [];
+  let start = null, prev = null;
+  years.forEach(y => {
+    if(start === null){ start = prev = y; return; }
+    if(y === prev + 1){ prev = y; return; }
+    runs.push(start === prev ? `${start}` : `${start}–${prev}`);
+    start = prev = y;
+  });
+  if(start !== null) runs.push(start === prev ? `${start}` : `${start}–${prev}`);
+  return runs.join(', ');
+}
+
+function buildMissingListText(src){
+  const range = effectiveRange(src.missingRange);
+  const lines = [
+    'Münzsammlung – fehlende Jahrgänge',
+    `Stand: ${new Date().toLocaleDateString('de-CH')}`,
+    `Sollbereich: ${range.from}–${range.to}`,
+    '',
+  ];
+  let total = 0;
+  SWISS_COIN_TYPES.forEach(t => {
+    const prog = computeSeriesProgress(t.label, range, src.coins);
+    const missing = prog.years.filter(y => !y.owned).map(y => y.year);
+    total += missing.length;
+    lines.push(`${t.label} (${missing.length} fehlend): ${missing.length ? formatYearRuns(missing) : 'keine'}`);
+  });
+  lines.push('', `Total fehlend: ${total}`);
+  return lines.join('\r\n') + '\r\n';
+}
+
+document.getElementById('exportMissingBtn').addEventListener('click', async () => {
+  if(!backupSource) await refreshBackupSource();
+  await shareOrDownload(
+    buildMissingListText(backupSource),
+    `muenzsammlung_fehlende_${localDateKey()}.txt`,
+    'text/plain;charset=utf-8'
+  );
 });
 
 // Prüft Münzen aus einem Backup. Gültig: bekanntes Nominal und ganzzahliger
@@ -1677,6 +1868,9 @@ document.getElementById('backupFileInput').addEventListener('change', async (e) 
     if(to == null || mr.from <= to){
       await Storage.set(MISSING_RANGE_KEY, { from: mr.from, to });
     }
+  }
+  if(isValidReminderDays(parsed.data.backupReminderDays)){
+    await Storage.set(REMINDER_DAYS_KEY, parsed.data.backupReminderDays);
   }
 
   await renderDashboard();

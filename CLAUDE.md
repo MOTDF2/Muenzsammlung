@@ -29,7 +29,7 @@
 | `CLAUDE.md` | Diese Datei |
 
 ## Pflicht bei jeder Änderung
-1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v25` → v26 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
+1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v26` → v27 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
 2. Syntaxprüfung des JS (z. B. `node --check` auf den extrahierten Script-Block).
 3. Wenn möglich Browsertest in iPhone-Grösse (Playwright, ca. 390×844).
 4. Offen sagen, was nicht getestet werden konnte. iOS-Verhalten (Safe-Area, Homescreen-App, Tastatur) ist in der Entwicklungsumgebung nicht testbar.
@@ -44,14 +44,18 @@ Speicher: IndexedDB, DB `muenzkabinettDB`, Object Store `kv`. Zugriff nur über 
 | `coins:collection` | Array von Münzen |
 | `settings:missingRange` | `{from, to}` (Sollbereich, Jahre). `to: null` = immer aktuelles Jahr. Ältere Werte mit fester Zahl bleiben gültig. |
 | `settings:theme` | `'light'` oder `'dark'` |
+| `settings:backupReminderDays` | Ganzzahl 0–365, Tage bis zur Backup-Erinnerung, 0 = aus. Fehlt der Key: 14. |
+| `settings:lastBackup` | `'YYYY-MM-DD'` (lokal) des letzten erstellten Backups. Gerätebezogen, nicht im Backup. |
 | `stats:valueHistory` | Array `{date:'YYYY-MM-DD', value:<CHF>}`, max. 365, ein Punkt pro Tag |
 
 Münze (`createEmptyCoin`):
 - `id` (UUID), `land` ('Schweiz'), `nominalwert` (Label, z. B. "5 Rappen"), `jahrgang` (Zahl), `muenztyp` ('Umlaufmünze'), `erstelltAm` (ISO-String).
 - Ältere Datensätze können Altfelder enthalten (material, kaufpreisChf, marktwertChf, fotos, anzahl …). Sie werden nicht verwendet und bleiben unangetastet (keine automatische Bereinigung).
 
-Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingRange}}`.
+Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingRange, backupReminderDays}}`.
 - Erstellen über das Teilen-Menü (`navigator.share({ files })`, ohne `title`/`text`). Fallback: Datei-Download. Die Daten werden nach jeder Änderung vorab bereitgehalten (`backupSource`), damit `share` synchron im Tipp-Handler läuft.
+- `backupReminderDays` ist optional (seit v26); fehlt es oder ist ungültig, bleibt die aktuelle Einstellung.
+- Erstellen setzt `settings:lastBackup` (auch beim Download-Fallback, nicht bei Abbruch im Teilen-Menü).
 - `missingRange` ist optional beim Wiederherstellen (ältere Backups ohne dieses Feld bleiben gültig, der aktuelle Sollbereich bleibt dann unverändert). `to` darf `null` sein (= aktuelles Jahr).
 - Prüfung beim Wiederherstellen: fehlende `version` = 1, höhere als `BACKUP_VERSION` wird abgelehnt. Münzen nur mit bekanntem Nominal und ganzzahligem Jahrgang innerhalb der Jahrgangsgrenzen; Dubletten werden verworfen (erster Eintrag bleibt), fehlende `id` wird ergänzt, Altfelder bleiben. Wertverlauf nur mit gültigem Datum und Zahl. `theme` nur `light`/`dark`. Anzahl übersprungener Einträge steht im Bestätigungsdialog.
 - Abwärtskompatibilität: Neue Felder immer optional behandeln. Alte Daten und alte Backups müssen weiter ladbar bleiben. Bei Strukturänderungen `version` erhöhen und eine Migration beim Laden/Wiederherstellen einbauen.
@@ -72,7 +76,9 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
   - Statistiken nur über den Link auf der Übersicht erreichbar (kein Tab).
   - FAB "+" nur in Sammlung (Kupferfarbe, dunkler).
 - Sammlung: 7 Spalten (je Nominal), Jahrgänge absteigend, in der Kachel nur der Jahrgang. Suche und Filter (Nominal, Jahr von/bis). Suchleiste und Spaltenköpfe bleiben fix, nur die Jahrgänge scrollen. Scrollbalken ausgeblendet.
-- Fehlende: 7 Spalten, neueste Jahre zuoberst. Spaltenköpfe bleiben fix. Gleicher Kachelabstand, nur beim Dekadenwechsel (9→10) doppelter Abstand.
+- Fehlende: 7 Spalten, neueste Jahre zuoberst. Spaltenköpfe bleiben fix. Gleicher Kachelabstand, nur beim Dekadenwechsel (9→10) doppelter Abstand. Fehlendes Jahr antippen → Rückfrage → Münze wird erfasst (Dublettenprüfung, Scrollposition bleibt). Vorhandene Jahre reagieren nicht.
+- Fehlende-Liste teilen (Mehr → Export): `.txt` über das Teilen-Menü, je Nominal Anzahl und fehlende Jahre als Bereiche (z. B. `1850–1879, 1881`), Total.
+- Backup-Erinnerung: Hinweisbox mit Knopf «Backup erstellen» oben auf der Übersicht, wenn Münzen vorhanden und noch nie bzw. vor ≥ N Tagen gesichert (N unter Mehr einstellbar, 0 = aus). Unter Mehr → Backup steht das Datum des letzten Backups.
 - Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten). Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen.
 - Statistik: Wertverlauf (ab 2 Datenpunkten, Tagesschlüssel in lokaler Zeit über `localDateKey()`, nicht UTC) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).
 - Entfernt, nicht wieder einbauen: Wunschliste, Fotos, Bemerkungen, Material/Merkmale, Bewertung, Gewinn/Verlust, Auswertungen, Kachel "Münztypen", "Zuletzt hinzugefügt".
@@ -86,7 +92,8 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Keine CDN-Abhängigkeiten. Bibliotheken, falls je nötig, lokal im Repo.
 - Keine Schlüssel, Passwörter oder persönlichen Daten im Repo (öffentlich).
 - Alles in einer `index.html`, ausser es gibt einen guten Grund.
-- Teilen unter iOS: `navigator.share({ files })` ohne `title` und `text`.
+- Teilen unter iOS: `navigator.share({ files })` ohne `title` und `text`, über `shareOrDownload()`. Inhalte vorab bereithalten (`backupSource`), kein `await` vor dem Aufruf im Tipp-Handler.
+- `[hidden]{display:none !important;}` ist global gesetzt.
 - Service Worker: network-first für `index.html`/`manifest.json`, cache-first für Icons, `skipWaiting` + `clients.claim`. Beim fetch von `index.html` `cache: 'no-store'` verwenden (Abruf per URL, nur erfolgreiche Antworten cachen).
 
 ## iOS-Erkenntnisse
@@ -107,11 +114,10 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 ## Bekannte offene Punkte und Einschränkungen
 - Seit v25 umgestellt, auf dem iPhone noch nicht bestätigt:
   - `status-bar-style` = `default` (vorher `black-translucent`). Topbar-Position unter der Statusleiste prüfen.
-  - Backup per Teilen-Menü.
+  - Backup und Fehlende-Liste per Teilen-Menü.
 - Ein vor v25 gespeicherter Sollbereich hat eine feste "Bis"-Zahl. Er wächst erst mit, wenn "Bis Jahr" einmal geleert und gespeichert wird.
 - Layout, nie bestätigt gelöst:
   - Fusszeile in "Sammlung" vs. andere Ansichten.
   - Wandernde Sticky-Köpfe.
   - Verschobenes Layout nach längerer Pause.
-- Nicht gebaut: Backup per Teilen-Menü plus Erinnerung beim Start, wenn das Backup älter als ca. 14 Tage ist. Nur vorgeschlagen, nicht beauftragt.
 - Kein automatisches Backup in die Dateien-App und kein Hintergrund-Sync möglich (Kenntnisstand, nicht aktuell geprüft).
