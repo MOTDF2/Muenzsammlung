@@ -29,7 +29,7 @@
 | `CLAUDE.md` | Diese Datei |
 
 ## Pflicht bei jeder Änderung
-1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v27` → v28 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
+1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v28` → v29 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
 2. Syntaxprüfung des JS (z. B. `node --check` auf den extrahierten Script-Block).
 3. Wenn möglich Browsertest in iPhone-Grösse (Playwright, ca. 390×844).
 4. Offen sagen, was nicht getestet werden konnte. iOS-Verhalten (Safe-Area, Homescreen-App, Tastatur) ist in der Entwicklungsumgebung nicht testbar.
@@ -72,8 +72,12 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Pro Kombination (Nominal, Jahrgang) maximal 1 Münze: keine Dubletten, keine Anzahl. Prüfung im Formular und beim Speichern. Der Mehrfach-Modus überspringt Duplikate mit Meldung.
 - Jahrgangsgrenzen: min. 1850 (`JAHRGANG_MIN`), max. aktuelles Jahr (`JAHRGANG_MAX`).
 - Sollbereich: Standard 1850 bis aktuelles Jahr, unter "Mehr" einstellbar, nur innerhalb der Jahrgangsgrenzen. "Bis Jahr" leer = immer aktuelles Jahr (wächst beim Jahreswechsel mit). Er steuert Dashboard-Fortschritt, Fehlende, Statistik und das Jahrgangsraster in "Neue Münze".
-- Fortschritt je Münztyp = vorhandene / Jahre im Sollbereich. Der Gesamtfortschritt steht oberhalb davon. Prozente werden abgerundet (`percentOf`), 100 % heisst wirklich vollständig.
-- "Fehlende" = Jahre im Sollbereich ohne Münze.
+- Geprägte Jahrgänge (`MINTED_YEARS`): Quelle Swissmint, «Prägungen von Schweizer Münzen ab 1850», Ausgabe 2026, vom Besitzer freigegeben (851 Kombinationen 1850–2026). Jährlich mit der neuen Ausgabe nachführen (`MINTED_LIST_UNTIL`); spätere Jahre gelten bis dahin als geprägt. Nie aus dem Gedächtnis ergänzen.
+  - Nicht geprägt: blass, nicht antippbar (Fehlende, Neue Münze), zählt nicht zum Soll.
+  - Kleinstauflagen (`RARE_MINTAGE`, unter 1000 Stück, 7 Kombinationen von 1857 und 1896): gestrichelt, antippbar, zählen zum Soll.
+  - Erfasste, aber nicht geprägte Jahrgänge bleiben erhalten, sind rot umrandet und in der Sammlung aufgelistet, zählen nicht zum Fortschritt.
+- Fortschritt je Münztyp = vorhandene / geprägte Jahre im Sollbereich. Der Gesamtfortschritt steht oberhalb davon. Prozente werden abgerundet (`percentOf`), 100 % heisst wirklich vollständig.
+- "Fehlende" = geprägte Jahre im Sollbereich ohne Münze.
 - Ansichten und Navigation:
   - Tabs: Übersicht, Sammlung, Fehlende, Mehr.
   - Statistiken nur über den Link auf der Übersicht erreichbar (kein Tab).
@@ -82,7 +86,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Fehlende: 7 Spalten, neueste Jahre zuoberst. Spaltenköpfe bleiben fix. Gleicher Kachelabstand, nur beim Dekadenwechsel (9→10) doppelter Abstand. Fehlendes Jahr antippen → Rückfrage → Münze wird erfasst (Dublettenprüfung, Scrollposition bleibt). Vorhandene Jahre reagieren nicht.
 - Fehlende-Liste teilen (Mehr → Export): `.txt` über das Teilen-Menü, je Nominal Anzahl und fehlende Jahre als Bereiche (z. B. `1850–1879, 1881`), Total.
 - Backup-Erinnerung: Hinweisbox mit Knopf «Backup erstellen» oben auf der Übersicht, wenn Münzen vorhanden und noch nie bzw. vor ≥ N Tagen gesichert (N unter Mehr einstellbar, 0 = aus). Unter Mehr → Backup steht das Datum des letzten Backups.
-- Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten = Endziffer, neueste Dekade zuoberst, innerhalb der Dekade aufsteigend). Knöpfe unten fixiert. Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen. Beim Wechsel des Nominals bleibt der Jahrgang gewählt, ausser er ist dort schon vergeben.
+- Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten = Endziffer, neueste Dekade zuoberst, innerhalb der Dekade aufsteigend). Knöpfe unten fixiert. Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen. Beim Wechsel des Nominals bleibt der Jahrgang gewählt, ausser er ist dort schon vergeben oder nicht geprägt.
 - Rückgängig (Meldung unten, nur im Arbeitsspeicher): nach dem Löschen 8 s, nach dem Wiederherstellen eines Backups 30 s. Jede weitere Datenänderung beendet die Möglichkeit.
 - Tages-/Jahreswechsel: `refreshIfNewDay()` führt beim Zurückkehren in die App `JAHRGANG_MAX` und die Backup-Erinnerung nach.
 - Statistik: Wertverlauf (ab 2 Datenpunkten, Tagesschlüssel in lokaler Zeit über `localDateKey()`, nicht UTC) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).

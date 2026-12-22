@@ -426,6 +426,16 @@
   .year-chip.pick-owned{background:var(--border); color:var(--ink-soft); opacity:0.6;}
   .year-chip.pick-selected{background:var(--copper); color:var(--on-copper); border-color:var(--copper);}
   .year-chip.missing{background:var(--surface); color:var(--ink-soft);}
+  /* Kleinstauflage: gestrichelt, antippbar. Nicht geprägt: blass, gesperrt. */
+  .year-chip.rare{border:1.5px dashed var(--copper);}
+  .fehlende-col .year-chip.rare.missing, .year-chip.rare.pick-available{color:var(--copper); font-weight:700;}
+  .year-chip.rare.owned, .year-chip.rare.pick-selected{border-color:var(--on-copper);}
+  .year-chip.not-minted{background:transparent; border-color:transparent; color:var(--ink-soft); opacity:.35; cursor:default;}
+  .year-chip.owned.suspect{outline:2px solid var(--alert); outline-offset:1px;}
+  .suspect-note{font-size:12.5px; color:var(--alert); line-height:1.4; margin-bottom:10px;}
+  .chip-legend{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11.5px; color:var(--ink-soft); margin-bottom:8px;}
+  .chip-legend span{display:flex; align-items:center; gap:6px;}
+  .chip-legend .year-chip{width:34px; padding:3px 0;}
 
   /* --- Statistiken --- */
   .stat-block{margin-bottom:22px;}
@@ -536,12 +546,17 @@
     </div>
 
     <div class="sammlung-scroll-body" id="sammlungScrollBody">
+      <div class="suspect-note" id="suspectNote" hidden></div>
       <div id="sammlungList"></div>
     </div>
   </section>
 
   <!-- FEHLENDE -->
   <section class="view" id="view-fehlende">
+    <div class="chip-legend">
+      <span><i class="year-chip rare" style="font-style:normal; color:var(--copper); font-weight:700;">1896</i>Kleinstauflage</span>
+      <span><i class="year-chip not-minted" style="font-style:normal;">1852</i>nicht geprägt</span>
+    </div>
     <div class="fehlende-fixed-top">
       <div class="fehlende-col-header-row" id="fehlendeColHeaderRow"></div>
     </div>
@@ -572,7 +587,7 @@
   <section class="view" id="view-einstellungen">
     <div class="section-title" style="margin-top:0;"><h2>Fehlende Münzen: Sollbereich</h2></div>
     <div class="hint-box">
-      Gilt für alle Münztypen gleichermassen. Ob in jedem Jahr davon tatsächlich geprägt wurde, ist nicht für alle Nominale gesichert – 100 % ist daher möglicherweise nicht erreichbar.<br>
+      Gilt für alle Münztypen gleichermassen. Zum Soll zählen nur Jahrgänge, die laut Prägeliste der Swissmint (Ausgabe 2026) geprägt wurden, inklusive Kleinstauflagen.<br>
       Erlaubt sind Jahre ab 1850 bis zum aktuellen Jahr. Bleibt «Bis Jahr» leer, gilt immer das aktuelle Jahr – auch nach dem Jahreswechsel.
     </div>
     <div class="field-row">
@@ -674,6 +689,10 @@
 
       <div class="field-group" id="jahrgangPickWrap" style="display:none;">
         <div class="fg-title">Jahrgang wählen</div>
+        <div class="chip-legend">
+      <span><i class="year-chip rare" style="font-style:normal; color:var(--copper); font-weight:700;">1896</i>Kleinstauflage</span>
+      <span><i class="year-chip not-minted" style="font-style:normal;">1852</i>nicht geprägt</span>
+    </div>
         <div class="year-grid" id="addYearGrid"></div>
         <div class="stat-block-note" id="jahrgangPickNote">Ausgegraute Jahrgänge sind bereits in deiner Sammlung.</div>
         <input type="hidden" id="f-jahrgang">
@@ -940,12 +959,11 @@ async function renderDashboard(){
 
 /* ======================================================
    REFERENZDATENBANK: Offizielle Schweizer Münzen
-   Aktuell nur Umlaufmünzen (Stand 2026). Erweiterbar um
+   Nur Umlaufmünzen (Stand 2026). Erweiterbar um
    Gedenkmünzen, Goldvreneli, Sonderprägungen in späterem Schritt.
    Jahrgangsbereich bewusst allgemein gehalten (1850 = Einführung
-   Schweizer Franken als Dezimalwährung) – exakte, lückenlose
-   Prägejahr-Listen pro Nominal folgen erst mit "Fehlende Münzen"
-   (Schritt 4), da diese Angaben verifiziert werden müssen.
+   Schweizer Franken als Dezimalwährung). Geprägte Jahrgänge je
+   Nominal: siehe MINTED_YEARS.
    ====================================================== */
 const SWISS_COIN_TYPES = [
   { id: 'rp5',  label: '5 Rappen', short: '5 Rp' },
@@ -973,6 +991,46 @@ function effectiveValue(coin){
 
 const JAHRGANG_MIN = 1850;
 let JAHRGANG_MAX = new Date().getFullYear(); // wird beim Jahreswechsel nachgeführt (refreshIfNewDay)
+
+/* ======================================================
+   GEPRÄGTE JAHRGÄNGE je Nominal
+   Quelle: Swissmint, "Prägungen von Schweizer Münzen ab 1850",
+   Ausgabe 2026 (ohne 5-Franken-Gedenkmünzen). 1850/51: 2 Franken
+   nur mit Jahrzahl 1850. Bei neuer Ausgabe Liste und
+   MINTED_LIST_UNTIL nachführen; spätere Jahre gelten bis dahin
+   als geprägt.
+   ====================================================== */
+const MINTED_LIST_UNTIL = 2026;
+const MINTED_YEARS = Object.fromEntries(Object.entries({
+  '5 Rappen': '1850-1851,1872-1874,1876-1877,1879-1885,1887-1915,1917-1922,1925-1934,1936-1955,1957-1959,1962-1971,1974-2026',
+  '10 Rappen': '1850-1851,1871,1873,1875-1876,1879-1885,1894-1904,1906-1909,1911-1915,1918-1922,1924-1934,1936-1940,1942-1955,1957-1962,1964-1970,1972-2026',
+  '20 Rappen': '1850-1851,1858-1859,1881,1883-1885,1887,1891,1893-1894,1896-1903,1906-1909,1911-1913,1919-1921,1924-1927,1929-1934,1936,1938-1939,1943-1945,1947,1950-1971,1974-2026',
+  '½ Franken': '1850-1851,1875,1877-1879,1881-1882,1894,1896,1898-1901,1903-1910,1913-1914,1916,1920-1921,1928-1929,1931-1932,1934,1936-1937,1939-1946,1948,1950-1953,1955-2026',
+  '1 Franken': '1850-1851,1857,1860-1861,1875-1877,1880,1886-1887,1894,1896,1898-1901,1903-1914,1916,1920-1921,1928,1931-1932,1934,1936-1937,1939-1940,1943-1947,1952-1953,1955-1971,1973-2026',
+  '2 Franken': '1850,1857,1860,1862-1863,1874-1875,1878-1879,1886,1894,1896,1901,1903-1914,1916,1920-1922,1928,1931-1932,1936-1937,1939-1941,1943-1948,1953,1955,1957-1961,1963-1965,1967-1970,1972-2026',
+  '5 Franken': '1850-1851,1873-1874,1888-1892,1894-1896,1900,1904,1907-1909,1912,1916,1922-1926,1928,1931-1933,1935,1937,1939-1940,1948-1954,1965-1970,1973-2026',
+}).map(([label, runs]) => {
+  const years = new Set();
+  runs.split(',').forEach(run => {
+    const [from, to = from] = run.split('-').map(Number);
+    for(let y = from; y <= to; y++) years.add(y);
+  });
+  return [label, years];
+}));
+// Kleinstauflagen (unter 1000 Stück) mit Stückzahl. Zählen zum Soll.
+const RARE_MINTAGE = {
+  '5 Rappen': { 1896: 16 },
+  '10 Rappen': { 1896: 16 },
+  '½ Franken': { 1896: 28 },
+  '1 Franken': { 1857: 526, 1896: 28 },
+  '2 Franken': { 1857: 622, 1896: 20 },
+};
+function isMinted(nominal, year){
+  return year > MINTED_LIST_UNTIL || !!(MINTED_YEARS[nominal] && MINTED_YEARS[nominal].has(year));
+}
+function rareMintage(nominal, year){
+  return (RARE_MINTAGE[nominal] && RARE_MINTAGE[nominal][year]) || null;
+}
 
 function getUsedYears(denomination, excludeId){
   return new Set(
@@ -1018,9 +1076,9 @@ async function renderNominalTiles(selected){
       const excludeId = document.getElementById('f-id').value || null;
       let selectedYear = null;
       if(isEditMode && yearField.value){
-        // Gewählten Jahrgang behalten, ausser er ist beim neuen Nominal schon vergeben
+        // Gewählten Jahrgang behalten, ausser er ist beim neuen Nominal schon vergeben oder nicht geprägt
         const y = Number(yearField.value);
-        if(!getUsedYears(nominal, excludeId).has(y)) selectedYear = y;
+        if(isMinted(nominal, y) && !getUsedYears(nominal, excludeId).has(y)) selectedYear = y;
       }
       yearField.value = selectedYear ?? '';
       document.getElementById('jahrgangPickWrap').style.display = 'block';
@@ -1044,7 +1102,8 @@ async function renderAddYearGrid(nominal, selectedYear, excludeId){
     const isOwned = used.has(y);
     const isPending = !isEditMode && pendingSelections.some(p => p.nominalwert === nominal && p.jahrgang === y);
     const isSelected = isEditMode ? (y === selectedYear) : isPending;
-    const cls = isSelected ? 'pick-selected' : (isOwned ? 'pick-owned' : 'pick-available');
+    const cls = (isSelected ? 'pick-selected' : isOwned ? 'pick-owned' : isMinted(nominal, y) ? 'pick-available' : 'not-minted')
+      + (rareMintage(nominal, y) ? ' rare' : '');
     return `<div class="year-chip ${cls}" data-year="${y}" style="grid-column:${y % 10 + 1}">${y}</div>`;
   }).join('');
 
@@ -1059,7 +1118,7 @@ async function renderAddYearGrid(nominal, selectedYear, excludeId){
       if(isEditMode){
         document.getElementById('f-jahrgang').value = year;
         grid.querySelectorAll('.year-chip').forEach(c => {
-          if(c.classList.contains('pick-owned')) return;
+          if(c.classList.contains('pick-owned') || c.classList.contains('not-minted')) return;
           c.classList.toggle('pick-selected', Number(c.dataset.year) === year);
           c.classList.toggle('pick-available', Number(c.dataset.year) !== year);
         });
@@ -1154,10 +1213,12 @@ function computeSeriesProgress(denomLabel, range, coins){
   );
   const years = [];
   for(let y = range.from; y <= range.to; y++){
-    years.push({ year: y, owned: ownedYears.has(y) });
+    years.push({ year: y, owned: ownedYears.has(y), minted: isMinted(denomLabel, y), rare: !!rareMintage(denomLabel, y) });
   }
-  const ownedCount = years.filter(y => y.owned).length;
-  const total = years.length;
+  // Zum Soll zählen nur geprägte Jahrgänge
+  const target = years.filter(y => y.minted);
+  const ownedCount = target.filter(y => y.owned).length;
+  const total = target.length;
   return { years, ownedCount, total, missingCount: total - ownedCount };
 }
 
@@ -1181,8 +1242,9 @@ async function renderFehlende(){
       <div class="fehlende-col">
         ${yearsDesc.map((y, idx) => {
           const isDecadeBoundary = idx !== 0 && y.year % 10 === 9;
-          const data = y.owned ? '' : ` data-nominal="${t.label}" data-year="${y.year}"`;
-          return `<div class="year-chip ${y.owned ? 'owned' : 'missing'}${isDecadeBoundary ? ' decade-gap' : ''}"${data}>${y.year}</div>`;
+          const state = y.owned ? (y.minted ? 'owned' : 'owned suspect') : (y.minted ? 'missing' : 'not-minted');
+          const data = state === 'missing' ? ` data-nominal="${t.label}" data-year="${y.year}"` : '';
+          return `<div class="year-chip ${state}${y.rare ? ' rare' : ''}${isDecadeBoundary ? ' decade-gap' : ''}"${data}>${y.year}</div>`;
         }).join('')}
       </div>`;
   }).join('');
@@ -1197,7 +1259,9 @@ document.getElementById('fehlendeColumns').addEventListener('click', async (e) =
   const nominal = chip.dataset.nominal;
   const year = Number(chip.dataset.year);
   if(!(nominal in FACE_VALUE_CHF) || !Number.isInteger(year)) return;
-  if(!confirm(`${nominal} ${year} zur Sammlung hinzufügen?`)) return;
+  const mintage = rareMintage(nominal, year);
+  const rareInfo = mintage ? `Kleinstauflage: nur ${mintage} Stück geprägt.\n\n` : '';
+  if(!confirm(`${rareInfo}${nominal} ${year} zur Sammlung hinzufügen?`)) return;
 
   const scrollY = window.scrollY;
   const coins = await loadCoins();
@@ -1357,6 +1421,13 @@ async function renderSammlung(){
     `<div class="col-header">${t.short}</div>`
   ).join('');
 
+  // Erfasste Jahrgänge, die laut Prägeliste nicht existieren (vermutlich Tippfehler)
+  const suspects = coinsCache.filter(c => c.jahrgang != null && !isMinted(c.nominalwert, c.jahrgang));
+  const note = document.getElementById('suspectNote');
+  note.hidden = suspects.length === 0;
+  note.textContent = suspects.length === 0 ? '' :
+    `Laut Swissmint nicht geprägt (rot umrandet, zählt nicht zum Fortschritt): ${suspects.map(c => `${c.nominalwert} ${c.jahrgang}`).join(', ')}. Bitte Jahrgang prüfen.`;
+
   const list = document.getElementById('sammlungList');
   if(filtered.length === 0){
     list.innerHTML = `
@@ -1375,7 +1446,7 @@ async function renderSammlung(){
       return `
         <div class="sammlung-column">
           <div class="col-years">
-            ${coinsOfType.map(c => `<div class="year-chip owned" data-id="${c.id}">${c.jahrgang ?? '–'}</div>`).join('')}
+            ${coinsOfType.map(c => `<div class="year-chip owned${c.jahrgang != null && !isMinted(c.nominalwert, c.jahrgang) ? ' suspect' : ''}${rareMintage(c.nominalwert, c.jahrgang) ? ' rare' : ''}" data-id="${c.id}">${c.jahrgang ?? '–'}</div>`).join('')}
           </div>
         </div>`;
     }).join('')
@@ -1894,15 +1965,17 @@ function buildMissingListText(src){
   const lines = [
     'Münzsammlung – fehlende Jahrgänge',
     `Stand: ${new Date().toLocaleDateString('de-CH')}`,
-    `Sollbereich: ${range.from}–${range.to}`,
+    `Sollbereich: ${range.from}–${range.to}, nur geprägte Jahrgänge (Prägeliste Swissmint 2026)`,
     '',
   ];
   let total = 0;
   SWISS_COIN_TYPES.forEach(t => {
     const prog = computeSeriesProgress(t.label, range, src.coins);
-    const missing = prog.years.filter(y => !y.owned).map(y => y.year);
+    const missing = prog.years.filter(y => y.minted && !y.owned).map(y => y.year);
+    const rare = missing.filter(y => rareMintage(t.label, y));
     total += missing.length;
     lines.push(`${t.label} (${missing.length} fehlend): ${missing.length ? formatYearRuns(missing) : 'keine'}`);
+    if(rare.length) lines.push(`   davon Kleinstauflage: ${rare.join(', ')}`);
   });
   lines.push('', `Total fehlend: ${total}`);
   return lines.join('\r\n') + '\r\n';
