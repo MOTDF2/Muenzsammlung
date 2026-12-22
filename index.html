@@ -25,6 +25,7 @@
     --copper:#B5652D;
     --copper-dark:#8A4C20;
     --copper-soft:#E8D3C0;
+    --on-copper:#FFFFFF; /* Schrift auf Kupfer */
     --slate:#4A5A63;
     --alert:#A8321F;
     --shadow: 0 1px 2px rgba(30,27,22,0.06), 0 4px 12px rgba(30,27,22,0.05);
@@ -39,6 +40,7 @@
     --copper:#D68A4C;
     --copper-dark:#B5692B;
     --copper-soft:#3A2B1D;
+    --on-copper:#1E1B16;
     --slate:#7C99A4;
     --alert:#D6664F;
     --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.35);
@@ -179,10 +181,11 @@
     position:relative; width:44px; height:44px; flex-shrink:0; border-radius:12px;
     background:var(--surface); border:1px solid var(--border); font-size:17px;
     cursor:pointer; color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
   }
   .filter-badge{
     position:absolute; top:-5px; right:-5px; min-width:17px; height:17px; padding:0 3px;
-    border-radius:9px; background:var(--copper); color:#fff; font-size:10px; font-weight:600;
+    border-radius:9px; background:var(--copper); color:var(--on-copper); font-size:10px; font-weight:600;
     display:flex; align-items:center; justify-content:center; font-family:var(--font-main);
   }
 
@@ -209,6 +212,20 @@
     box-shadow:0 6px 18px rgba(138,76,32,0.45); cursor:pointer;
   }
 
+  /* --- Meldung mit "Rückgängig" --- */
+  .toast{
+    position:fixed; left:20px; right:20px; z-index:35; max-width:600px; margin:0 auto;
+    bottom:calc(var(--tabbar-h, 70px) + 82px);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:var(--ink); color:var(--bg); border-radius:14px; padding:8px 8px 8px 16px;
+    font-size:14px; box-shadow:var(--shadow);
+  }
+  .toast button{
+    background:none; border:none; color:inherit; font-family:var(--font-main); font-size:14px; font-weight:700;
+    text-decoration:underline; padding:10px; cursor:pointer; flex-shrink:0;
+  }
+  .hint-box.error-box{border-color:var(--alert); background:var(--surface);}
+
   /* --- Formular-Sheet (Modal) --- */
   .sheet-overlay{
     position:fixed; inset:0; background:rgba(20,17,12,0.45); z-index:40;
@@ -217,7 +234,7 @@
   .sheet-overlay.open{display:flex;}
   .sheet{
     background:var(--bg); width:100%; max-width:640px; max-height:92vh;
-    border-radius:20px 20px 0 0; overflow-y:auto; padding:18px 20px calc(24px + env(safe-area-inset-bottom));
+    border-radius:20px 20px 0 0; overflow-y:auto; padding:18px 20px 0;
     animation:slideup .22s ease;
   }
   @keyframes slideup{from{transform:translateY(24px); opacity:0;} to{transform:translateY(0); opacity:1;}}
@@ -249,34 +266,21 @@
   textarea{resize:vertical; min-height:60px;}
 
   .sheet-actions{
-    display:flex; gap:10px; margin-top:18px;
+    display:flex; gap:10px; margin-top:4px;
+    position:-webkit-sticky; position:sticky; bottom:0; z-index:2; background:var(--bg);
+    padding:12px 0 calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--border);
   }
   .btn{
     flex:1; padding:13px; border-radius:12px; border:none; font-size:14px; font-weight:600;
     cursor:pointer; font-family:var(--font-main);
   }
-  .btn-primary{background:var(--copper); color:#fff;}
+  .btn-primary{background:var(--copper); color:var(--on-copper);}
   .btn-secondary{background:var(--surface); color:var(--ink); border:1px solid var(--border);}
   .btn-danger{background:transparent; color:var(--alert); border:1px solid var(--alert);}
 
   /* --- Export --- */
   .export-actions{display:flex; flex-direction:column; gap:10px; margin-bottom:24px;}
   .export-btn{text-align:center;}
-
-  /* --- Druckansicht (PDF-Export via window.print) --- */
-  .print-only{display:none;}
-  @media print{
-    body *{visibility:hidden;}
-    .print-only, .print-only *{visibility:visible;}
-    .print-only{
-      display:block; position:absolute; top:0; left:0; width:100%; padding:20px;
-      background:#fff; color:#000;
-    }
-    .print-only table{width:100%; border-collapse:collapse; font-size:11px;}
-    .print-only th, .print-only td{border:1px solid #999; padding:4px 6px; text-align:left;}
-    .print-only h1{font-size:18px; margin-bottom:4px;}
-    .print-only .print-meta{font-size:11px; color:#555; margin-bottom:14px;}
-  }
 
   /* --- Balkenliste (Statistik: Anzahl Münzen pro Jahrgang) --- */
   .breakdown-list{
@@ -353,7 +357,7 @@
     font-family:var(--font-main); font-size:10.5px;
     border:1px solid var(--border);
   }
-  .year-chip.owned{background:var(--copper); color:#fff; border-color:var(--copper);}
+  .year-chip.owned{background:var(--copper); color:var(--on-copper); border-color:var(--copper);}
   .fehlende-col .year-chip{padding:5px 2px;}
   .fehlende-col .year-chip.missing{color:var(--ink-soft); cursor:pointer;}
   .fehlende-col .year-chip.missing:active{background:var(--copper-soft);}
@@ -370,15 +374,15 @@
     font-size:10.5px; font-weight:600; border:1px solid var(--border);
     background:var(--surface); color:var(--ink); line-height:1.3;
   }
-  .nominal-tile.selected{background:var(--copper); color:#fff; border-color:var(--copper);}
+  .nominal-tile.selected{background:var(--copper); color:var(--on-copper); border-color:var(--copper);}
   .nominal-tile{position:relative;}
   .nominal-tile .tile-badge{
     position:absolute; top:-6px; right:-6px; min-width:16px; height:16px; padding:0 3px;
-    border-radius:8px; background:var(--copper); color:#fff; font-size:9.5px; font-weight:700;
+    border-radius:8px; background:var(--copper); color:var(--on-copper); font-size:9.5px; font-weight:700;
     display:flex; align-items:center; justify-content:center; font-family:var(--font-main);
     border:1.5px solid var(--bg);
   }
-  .nominal-tile.selected .tile-badge{background:#fff; color:var(--copper);}
+  .nominal-tile.selected .tile-badge{background:var(--on-copper); color:var(--copper);}
 
   .pending-list{display:flex; flex-wrap:wrap; gap:6px;}
   .pending-chip{
@@ -387,7 +391,7 @@
     padding:5px 6px 5px 12px; font-size:12px; font-weight:500;
   }
   .pending-chip .pc-remove{
-    width:16px; height:16px; border-radius:50%; background:var(--copper); color:#fff;
+    width:16px; height:16px; border-radius:50%; background:var(--copper); color:var(--on-copper);
     display:flex; align-items:center; justify-content:center; font-size:10px; cursor:pointer; flex-shrink:0;
   }
 
@@ -420,7 +424,7 @@
   .year-chip.pick-available{cursor:pointer;}
   .year-chip.pick-available:active{background:var(--copper-soft);}
   .year-chip.pick-owned{background:var(--border); color:var(--ink-soft); opacity:0.6;}
-  .year-chip.pick-selected{background:var(--copper); color:#fff; border-color:var(--copper);}
+  .year-chip.pick-selected{background:var(--copper); color:var(--on-copper); border-color:var(--copper);}
   .year-chip.missing{background:var(--surface); color:var(--ink-soft);}
 
   /* --- Statistiken --- */
@@ -451,6 +455,11 @@
 <main>
 <div class="main-inner">
 
+  <div class="hint-box error-box" id="storageError" role="alert" hidden>
+    <strong>Speicher nicht erreichbar.</strong> Deine Daten konnten nicht gelesen oder gespeichert werden. Die letzte Änderung wurde nicht übernommen. Hilft «Erneut versuchen» nicht, App ganz schliessen und neu öffnen.
+    <button type="button" class="btn btn-secondary reminder-btn" id="storageRetryBtn">Erneut versuchen</button>
+  </div>
+
   <!-- DASHBOARD -->
   <section class="view active" id="view-dashboard">
     <div class="hint-box" id="backupReminder" hidden>
@@ -460,12 +469,12 @@
 
     <div class="hero-card">
       <div class="hero-label">Gesamtwert der Sammlung</div>
-      <div class="hero-value"><span class="ccy">CHF</span><span id="totalValue">0.00</span></div>
+      <div class="hero-value"><span class="ccy">CHF</span><span id="totalValue">–</span></div>
     </div>
 
     <div class="stat-grid">
       <div class="stat-card">
-        <div class="num" id="statCount">0</div>
+        <div class="num" id="statCount">–</div>
         <div class="lbl">Münzen gesamt</div>
       </div>
       <div class="stat-card">
@@ -495,8 +504,8 @@
       <div class="search-wrap">
         <div class="search-row">
           <input type="text" class="search-input" id="searchInput" placeholder="Suche: Nominal, Jahrgang …">
-          <button type="button" class="filter-toggle-btn" id="filterToggle">
-            ⚗<span class="filter-badge" id="filterBadge" style="display:none;">0</span>
+          <button type="button" class="filter-toggle-btn" id="filterToggle" aria-label="Filter">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg><span class="filter-badge" id="filterBadge" style="display:none;">0</span>
           </button>
         </div>
 
@@ -582,7 +591,7 @@
 
     <div class="section-title"><h2>Export</h2></div>
     <div class="hint-box">
-      Export enthält alle erfassten Textfelder deiner Sammlung.
+      Export enthält alle erfassten Textfelder deiner Sammlung und öffnet das Teilen-Menü.
     </div>
     <div class="export-actions">
       <button type="button" class="btn btn-secondary export-btn" id="exportCsvBtn">CSV exportieren</button>
@@ -628,8 +637,6 @@
     </div>
   </section>
 
-  <div class="print-only" id="printArea"></div>
-
 </div><!-- /main-inner -->
 </main>
 
@@ -643,6 +650,11 @@
 </div><!-- /app-shell -->
 
 <button class="fab" id="fabAdd" aria-label="Neue Münze erfassen">+</button>
+
+<div class="toast" id="toast" role="status" hidden>
+  <span id="toastText"></span>
+  <button type="button" id="toastUndoBtn">Rückgängig</button>
+</div>
 
 <div class="sheet-overlay" id="sheetOverlay">
   <div class="sheet">
@@ -715,42 +727,90 @@ if(document.fonts && document.fonts.ready){
 const IDB_NAME = 'muenzkabinettDB';
 const IDB_STORE = 'kv';
 
+// Lese-/Schreibfehler werden NIE als "keine Daten" behandelt, sondern als
+// StorageError geworfen. Sonst würde eine nicht lesbare Sammlung als leer
+// gelten und beim nächsten Speichern überschrieben.
+class StorageError extends Error{
+  constructor(cause){
+    super('Speicherfehler: ' + ((cause && cause.message) || cause));
+    this.name = 'StorageError';
+  }
+}
+
+const IDB_OPEN_TIMEOUT_MS = 8000;
+let idbPromise = null;
+
 function openIdb(){
   return new Promise((resolve, reject) => {
+    let expired = false;
+    const timer = setTimeout(() => { expired = true; reject(new Error('Zeitüberschreitung beim Öffnen')); }, IDB_OPEN_TIMEOUT_MS);
     const req = indexedDB.open(IDB_NAME, 1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore(IDB_STORE);
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      clearTimeout(timer);
+      const db = req.result;
+      if(expired){ db.close(); return; }
+      db.onclose = () => { idbPromise = null; }; // z. B. von iOS im Hintergrund getrennt
+      resolve(db);
+    };
+    req.onerror = () => { clearTimeout(timer); reject(req.error); };
   });
 }
-const idbPromise = openIdb();
+
+// Führt eine Transaktion aus. Bei einem Fehler wird die Verbindung einmal neu
+// aufgebaut und der Vorgang wiederholt, danach StorageError.
+async function runIdb(mode, work){
+  let lastError;
+  for(let attempt = 0; attempt < 2; attempt++){
+    try{
+      if(!idbPromise) idbPromise = openIdb();
+      const db = await idbPromise;
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, mode);
+        const req = work(tx.objectStore(IDB_STORE));
+        tx.oncomplete = () => resolve(req ? req.result : undefined);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('Transaktion abgebrochen'));
+      });
+    }catch(e){
+      lastError = e;
+      idbPromise = null;
+      console.warn('Speicherzugriff fehlgeschlagen:', e);
+    }
+  }
+  throw new StorageError(lastError);
+}
 
 const Storage = {
   async get(key){
-    try{
-      const db = await idbPromise;
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
-        req.onerror = () => reject(req.error);
-      });
-    }catch(e){ console.error('Storage-Fehler (get):', e); return null; }
+    const value = await runIdb('readonly', (store) => store.get(key));
+    return value !== undefined ? value : null;
   },
   async set(key, value){
-    try{
-      const db = await idbPromise;
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const req = tx.objectStore(IDB_STORE).put(value, key);
-        req.onsuccess = () => resolve(true);
-        req.onerror = () => reject(req.error);
-      });
-    }catch(e){ console.error('Storage-Fehler (set):', e); return false; }
+    await runIdb('readwrite', (store) => { store.put(value, key); });
+  },
+  // Mehrere Keys in einer Transaktion: entweder alle oder keiner.
+  async setMany(entries){
+    await runIdb('readwrite', (store) => {
+      Object.entries(entries).forEach(([key, value]) => store.put(value, key));
+    });
   }
 };
+
+let storageFailed = false;
+function showStorageError(){
+  storageFailed = true;
+  document.getElementById('storageError').hidden = false;
+}
+// Fängt Speicherfehler aus allen Tipp-Handlern ab.
+window.addEventListener('unhandledrejection', (e) => {
+  if(!(e.reason instanceof StorageError)) return;
+  e.preventDefault();
+  showStorageError();
+  alert('Speicher nicht erreichbar. Die Änderung wurde nicht gespeichert.');
+});
 
 /* ======================================================
    DATENMODELL
@@ -775,7 +835,8 @@ async function loadCoins(){
   return data || [];
 }
 async function saveCoins(coins){
-  return Storage.set(DB_KEY, coins);
+  hideToast(); // ein älteres "Rückgängig" gilt nach einer neuen Änderung nicht mehr
+  await Storage.set(DB_KEY, coins);
 }
 
 /* ======================================================
@@ -802,14 +863,15 @@ document.querySelectorAll('[data-nav]').forEach(el => {
    THEME (Dark/Light)
    ====================================================== */
 const themeToggle = document.getElementById('themeToggle');
-async function applyTheme(theme){
+function applyTheme(theme){
   document.documentElement.setAttribute('data-theme', theme);
   themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
-  await Storage.set('settings:theme', theme);
 }
 themeToggle.addEventListener('click', async () => {
   const current = document.documentElement.getAttribute('data-theme') || 'light';
-  await applyTheme(current === 'dark' ? 'light' : 'dark');
+  const next = current === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  await Storage.set('settings:theme', next);
 });
 
 /* ======================================================
@@ -821,6 +883,11 @@ const chf = (n) => (n || 0).toLocaleString('de-CH', {minimumFractionDigits:2, ma
 function localDateKey(d = new Date()){
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Abgerundet: 100 % erscheint nur, wenn wirklich nichts mehr fehlt.
+function percentOf(owned, total){
+  return total > 0 ? Math.floor((owned / total) * 100) : 0;
 }
 
 async function renderDashboard(){
@@ -843,7 +910,7 @@ async function renderDashboard(){
     const prog = computeSeriesProgress(t.label, range, coins);
     totalOwned += prog.ownedCount;
     totalPossible += prog.total;
-    const percent = prog.total > 0 ? Math.round((prog.ownedCount / prog.total) * 100) : 0;
+    const percent = percentOf(prog.ownedCount, prog.total);
     return `
       <div class="series-card">
         <div class="series-head">
@@ -857,7 +924,7 @@ async function renderDashboard(){
       </div>`;
   }).join('');
 
-  const totalPercent = totalPossible > 0 ? Math.round((totalOwned / totalPossible) * 100) : 0;
+  const totalPercent = percentOf(totalOwned, totalPossible);
   document.getElementById('totalProgress').innerHTML = `
     <div class="series-card">
       <div class="series-head">
@@ -905,7 +972,7 @@ function effectiveValue(coin){
 }
 
 const JAHRGANG_MIN = 1850;
-const JAHRGANG_MAX = new Date().getFullYear();
+let JAHRGANG_MAX = new Date().getFullYear(); // wird beim Jahreswechsel nachgeführt (refreshIfNewDay)
 
 function getUsedYears(denomination, excludeId){
   return new Set(
@@ -947,11 +1014,17 @@ async function renderNominalTiles(selected){
       currentViewedNominal = nominal;
       document.getElementById('f-nominalwert').value = nominal;
       grid.querySelectorAll('.nominal-tile').forEach(t => t.classList.toggle('selected', t.dataset.nominal === nominal));
-      document.getElementById('f-jahrgang').value = '';
-      document.getElementById('jahrgangPickWrap').style.display = 'block';
+      const yearField = document.getElementById('f-jahrgang');
       const excludeId = document.getElementById('f-id').value || null;
-      const c = isEditMode ? coinsCache.find(x => x.id === excludeId) : null;
-      await renderAddYearGrid(nominal, isEditMode ? (c ? c.jahrgang : null) : null, excludeId);
+      let selectedYear = null;
+      if(isEditMode && yearField.value){
+        // Gewählten Jahrgang behalten, ausser er ist beim neuen Nominal schon vergeben
+        const y = Number(yearField.value);
+        if(!getUsedYears(nominal, excludeId).has(y)) selectedYear = y;
+      }
+      yearField.value = selectedYear ?? '';
+      document.getElementById('jahrgangPickWrap').style.display = 'block';
+      await renderAddYearGrid(nominal, selectedYear, excludeId);
     });
   });
 }
@@ -962,14 +1035,17 @@ async function renderAddYearGrid(nominal, selectedYear, excludeId){
   const grid = document.getElementById('addYearGrid');
 
   let years = [];
-  for(let y = range.from; y <= range.to; y++) years.push(y);
+  // Neueste Dekade zuoberst, innerhalb der Dekade aufsteigend (Spalte = Endziffer)
+  for(let d = Math.floor(range.to / 10) * 10; d >= range.from - 9; d -= 10){
+    for(let y = Math.max(d, range.from); y <= Math.min(d + 9, range.to); y++) years.push(y);
+  }
 
   grid.innerHTML = years.map(y => {
     const isOwned = used.has(y);
     const isPending = !isEditMode && pendingSelections.some(p => p.nominalwert === nominal && p.jahrgang === y);
     const isSelected = isEditMode ? (y === selectedYear) : isPending;
     const cls = isSelected ? 'pick-selected' : (isOwned ? 'pick-owned' : 'pick-available');
-    return `<div class="year-chip ${cls}" data-year="${y}">${y}</div>`;
+    return `<div class="year-chip ${cls}" data-year="${y}" style="grid-column:${y % 10 + 1}">${y}</div>`;
   }).join('');
 
   document.getElementById('jahrgangPickNote').textContent = isEditMode
@@ -1134,10 +1210,7 @@ document.getElementById('fehlendeColumns').addEventListener('click', async (e) =
     coins.push(coin);
     await saveCoins(coins);
   }
-  await renderSammlung();
-  await renderDashboard();
-  await renderFehlende();
-  await renderStatistiken();
+  await renderAll();
   window.scrollTo(0, scrollY);
 });
 
@@ -1322,10 +1395,13 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
 // mobile Browser position:fixed-Elemente (Kopf-/Fusszeile) falsch neu.
 // Erzwingt nach Tastatur-Schliessung eine Neuberechnung des Layouts.
 function fixFixedLayoutAfterKeyboard(){
-  window.scrollTo(0, 0);
+  // Wechsel direkt ins nächste Feld: Tastatur bleibt offen, nichts tun
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  const y = window.scrollY;
   document.body.style.display = 'none';
   void document.body.offsetHeight; // Reflow erzwingen
   document.body.style.display = '';
+  window.scrollTo(0, y); // Position halten
 }
 document.querySelectorAll('input, select, textarea').forEach(el => {
   el.addEventListener('blur', () => setTimeout(fixFixedLayoutAfterKeyboard, 50));
@@ -1439,10 +1515,7 @@ coinForm.addEventListener('submit', async (e) => {
 
     await saveCoins(coins);
     closeForm();
-    await renderSammlung();
-    await renderDashboard();
-    await renderFehlende();
-    await renderStatistiken();
+    await renderAll();
 
     if(skipped.length > 0){
       alert(`Übersprungen (bereits in Sammlung): ${skipped.join(', ')}`);
@@ -1451,12 +1524,23 @@ coinForm.addEventListener('submit', async (e) => {
   }
 
   // Bearbeiten-Modus: einzelne Münze aktualisieren
-  const coin = coinsCache.find(x => x.id === id);
-
-  coin.nominalwert = document.getElementById('f-nominalwert').value.trim();
-  coin.jahrgang = document.getElementById('f-jahrgang').value ? Number(document.getElementById('f-jahrgang').value) : null;
-  coin.muenztyp = document.getElementById('f-muenztyp').value;
-  coin.land = document.getElementById('f-land').value;
+  let coins = await loadCoins();
+  const original = coins.find(x => x.id === id);
+  if(!original){
+    alert('Diese Münze ist nicht mehr in der Sammlung.');
+    closeForm();
+    await renderAll();
+    return;
+  }
+  // Kopie bearbeiten, damit bei einer Fehleingabe nichts verändert bleibt
+  const yearValue = document.getElementById('f-jahrgang').value;
+  const coin = {
+    ...original,
+    nominalwert: document.getElementById('f-nominalwert').value.trim(),
+    jahrgang: yearValue ? Number(yearValue) : null,
+    muenztyp: document.getElementById('f-muenztyp').value,
+    land: document.getElementById('f-land').value,
+  };
 
   if(!coin.nominalwert){
     alert('Bitte einen Nominalwert angeben.');
@@ -1466,8 +1550,6 @@ coinForm.addEventListener('submit', async (e) => {
     alert('Bitte einen Jahrgang angeben.');
     return;
   }
-
-  let coins = await loadCoins();
 
   const duplicate = coins.find(c =>
     c.id !== coin.id && c.nominalwert === coin.nominalwert && c.jahrgang === coin.jahrgang
@@ -1480,10 +1562,7 @@ coinForm.addEventListener('submit', async (e) => {
   await saveCoins(coins);
 
   closeForm();
-  await renderSammlung();
-  await renderDashboard();
-  await renderFehlende();
-  await renderStatistiken();
+  await renderAll();
 });
 
 document.getElementById('deleteBtn').addEventListener('click', async () => {
@@ -1491,23 +1570,29 @@ document.getElementById('deleteBtn').addEventListener('click', async () => {
   if(!id) return;
   if(!confirm('Diese Münze wirklich löschen?')) return;
   let coins = await loadCoins();
+  const deleted = coins.find(c => c.id === id);
   coins = coins.filter(c => c.id !== id);
   await saveCoins(coins);
   closeForm();
-  await renderSammlung();
-  await renderDashboard();
-  await renderFehlende();
-  await renderStatistiken();
+  await renderAll();
+  if(!deleted) return;
+  showToast(`${deleted.nominalwert} ${deleted.jahrgang ?? ''} gelöscht.`, async () => {
+    const current = await loadCoins();
+    if(!current.some(c => c.id === deleted.id || (c.nominalwert === deleted.nominalwert && c.jahrgang === deleted.jahrgang))){
+      current.push(deleted);
+      await saveCoins(current);
+    }
+    await renderAll();
+  }, 8000);
 });
 
 /* ======================================================
    EXPORT (CSV, Excel, PDF)
-   Hinweis: Für Excel wird kein externes Zusatzformat (.xlsx via
-   Bibliothek) erzeugt, sondern eine HTML-Tabelle mit .xls-Endung –
-   Excel öffnet das zuverlässig, ganz ohne Internet/CDN-Abhängigkeit.
-   PDF nutzt den nativen Browser-Druckdialog ("Als PDF speichern"),
-   ebenfalls ohne externe Bibliothek – beides bewusst so gewählt,
-   um die Offline-Anforderung nicht zu brechen.
+   Alle Dateien gehen über shareOrDownload() ins Teilen-Menü und
+   werden synchron aus backupSource erzeugt (iOS verlangt eine
+   frische Nutzeraktion). Keine Bibliotheken: Excel ist eine
+   HTML-Tabelle mit .xls-Endung, das PDF wird selbst geschrieben
+   (window.print() ist in der iPhone-Homescreen-App unzuverlässig).
    ====================================================== */
 const EXPORT_COLUMNS = [
   { key: 'land', label: 'Land' },
@@ -1539,43 +1624,100 @@ function csvEscape(value){
   return s;
 }
 
+function escapeHtml(value){
+  return (value ?? '').toString().replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
+}
+
 document.getElementById('exportCsvBtn').addEventListener('click', async () => {
-  const coins = (await loadCoins()).map(toExportRow);
+  if(!backupSource) await refreshBackupSource();
   const header = EXPORT_COLUMNS.map(c => c.label).join(';');
-  const rows = coins.map(c => EXPORT_COLUMNS.map(col => csvEscape(c[col.key])).join(';'));
+  const rows = backupSource.coins.map(toExportRow).map(c => EXPORT_COLUMNS.map(col => csvEscape(c[col.key])).join(';'));
   const csv = '\uFEFF' + [header, ...rows].join('\r\n'); // BOM für Excel-Umlaute
-  downloadBlob(csv, `muenzsammlung_${localDateKey()}.csv`, 'text/csv;charset=utf-8');
+  await shareOrDownload(csv, `muenzsammlung_${localDateKey()}.csv`, 'text/csv;charset=utf-8');
 });
 
 document.getElementById('exportExcelBtn').addEventListener('click', async () => {
-  const coins = (await loadCoins()).map(toExportRow);
+  if(!backupSource) await refreshBackupSource();
   const headerRow = `<tr>${EXPORT_COLUMNS.map(c => `<th>${c.label}</th>`).join('')}</tr>`;
-  const bodyRows = coins.map(c =>
-    `<tr>${EXPORT_COLUMNS.map(col => `<td>${(c[col.key] ?? '').toString()}</td>`).join('')}</tr>`
+  const bodyRows = backupSource.coins.map(toExportRow).map(c =>
+    `<tr>${EXPORT_COLUMNS.map(col => `<td>${escapeHtml(c[col.key])}</td>`).join('')}</tr>`
   ).join('');
   const html = `
     <html xmlns:x="urn:schemas-microsoft-com:office:excel">
     <head><meta charset="UTF-8"></head>
     <body><table>${headerRow}${bodyRows}</table></body>
     </html>`;
-  downloadBlob(html, `muenzsammlung_${localDateKey()}.xls`, 'application/vnd.ms-excel');
+  await shareOrDownload(html, `muenzsammlung_${localDateKey()}.xls`, 'application/vnd.ms-excel');
 });
 
-document.getElementById('exportPdfBtn').addEventListener('click', async () => {
-  const rawCoins = await loadCoins();
-  const totalValue = rawCoins.reduce((sum, c) => sum + effectiveValue(c), 0);
-  const coins = rawCoins.map(toExportRow);
-  const headerRow = `<tr>${EXPORT_COLUMNS.map(c => `<th>${c.label}</th>`).join('')}</tr>`;
-  const bodyRows = coins.map(c =>
-    `<tr>${EXPORT_COLUMNS.map(col => `<td>${(c[col.key] ?? '').toString()}</td>`).join('')}</tr>`
-  ).join('');
+// --- PDF (A4, Helvetica, WinAnsi) ---
+// Text als PDF-Hexstring. Zeichen ausserhalb WinAnsi werden zu "?".
+function pdfText(value){
+  const special = { '–':0x96, '—':0x97, '‘':0x91, '’':0x92, '“':0x93, '”':0x94, '…':0x85, '€':0x80 };
+  return '<' + [...(value ?? '').toString()].map(ch => {
+    const code = ch.codePointAt(0);
+    const byte = special[ch] ?? ((code >= 0x20 && code <= 0x7E) || (code >= 0xA0 && code <= 0xFF) ? code : 0x3F);
+    return byte.toString(16).padStart(2, '0');
+  }).join('') + '>';
+}
 
-  document.getElementById('printArea').innerHTML = `
-    <h1>Münzsammlung</h1>
-    <div class="print-meta">Exportiert am ${new Date().toLocaleDateString('de-CH')} · ${rawCoins.length} Münzen · Gesamtwert CHF ${chf(totalValue)}</div>
-    <table>${headerRow}${bodyRows}</table>
-  `;
-  window.print();
+function buildCollectionPdf(coins){
+  const W = 595, H = 842, LEFT = 40, RIGHT = 555, ROW = 16, ROWS_TOP = 726, ROWS_BOTTOM = 56;
+  const X = [LEFT, 140, 250, 330]; // Land, Nominalwert, Jahrgang, Münztyp; Wert rechtsbündig
+  const perPage = Math.floor((ROWS_TOP - ROWS_BOTTOM) / ROW) + 1;
+  const pageCount = Math.max(1, Math.ceil(coins.length / perPage));
+  const total = coins.reduce((sum, c) => sum + effectiveValue(c), 0);
+  const text = (font, size, x, y, value) => `BT /${font} ${size} Tf ${x.toFixed(2)} ${y} Td ${pdfText(value)} Tj ET\n`;
+  // Breite einer Zahl in Helvetica: Ziffern 0.556, Punkt 0.278, Hochkomma 0.222 em
+  const numWidth = (v, size) => [...v].reduce((w, ch) => w + (/\d/.test(ch) ? 0.556 : ch === '.' ? 0.278 : 0.222), 0) * size;
+  const line = (y) => `0.7 G 0.5 w ${LEFT} ${y} m ${RIGHT} ${y} l S\n`;
+  const short = (v) => { const t = (v ?? '').toString(); return t.length > 18 ? t.slice(0, 17) + '…' : t; };
+
+  const pages = [];
+  for(let p = 0; p < pageCount; p++){
+    let c = text('F2', 16, LEFT, 790, 'Münzsammlung');
+    c += text('F1', 9, LEFT, 772, `Exportiert am ${new Date().toLocaleDateString('de-CH')} · ${coins.length} Münze${coins.length === 1 ? '' : 'n'} · Gesamtwert CHF ${chf(total)}`);
+    EXPORT_COLUMNS.slice(0, 4).forEach((col, i) => { c += text('F2', 9, X[i], 746, col.label); });
+    c += text('F2', 9, RIGHT - 90.5, 746, EXPORT_COLUMNS[4].label);
+    c += line(740);
+    coins.slice(p * perPage, (p + 1) * perPage).map(toExportRow).forEach((row, i) => {
+      const y = ROWS_TOP - i * ROW;
+      EXPORT_COLUMNS.slice(0, 4).forEach((col, k) => { c += text('F1', 10, X[k], y, short(row[col.key])); });
+      c += text('F1', 10, RIGHT - numWidth(row.effektiverWertChf, 10), y, row.effektiverWertChf);
+      c += line(y - 5);
+    });
+    c += text('F1', 8, LEFT, 30, `Seite ${p + 1} von ${pageCount}`);
+    pages.push(c);
+  }
+
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${pageCount} /Kids [${pages.map((_, i) => `${5 + i * 2} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  ];
+  pages.forEach((content, i) => {
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`);
+    objects.push(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
+  });
+
+  // Alles reines ASCII, daher Zeichenlänge = Bytelänge
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((body, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+
+document.getElementById('exportPdfBtn').addEventListener('click', async () => {
+  if(!backupSource) await refreshBackupSource();
+  await shareOrDownload(buildCollectionPdf(backupSource.coins), `muenzsammlung_${localDateKey()}.pdf`, 'application/pdf');
 });
 
 /* ======================================================
@@ -1721,6 +1863,7 @@ document.getElementById('reminderSaveBtn').addEventListener('click', async () =>
     alert(`Bitte eine ganze Zahl zwischen 0 und ${MAX_REMINDER_DAYS} eingeben.`);
     return;
   }
+  hideToast();
   await Storage.set(REMINDER_DAYS_KEY, days);
   if(backupSource) backupSource.backupReminderDays = days;
   document.getElementById('reminder-days').value = days;
@@ -1854,32 +1997,34 @@ document.getElementById('backupFileInput').addEventListener('change', async (e) 
 
   const confirmed = confirm(
     `Backup wiederherstellen?\n\n${details}\n\n` +
-    `ACHTUNG: Deine aktuellen Daten in der App werden dabei vollständig überschrieben. Dieser Schritt kann nicht rückgängig gemacht werden.`
+    `ACHTUNG: Deine aktuellen Daten in der App werden dabei vollständig überschrieben. Rückgängig machen geht nur in den ersten 30 Sekunden danach.`
   );
   if(!confirmed) return;
 
-  await saveCoins(validCoins);
-  await Storage.set(VALUE_HISTORY_KEY, valueHistory);
+  // Alles in einer Transaktion schreiben, vorherigen Stand für "Rückgängig" merken
+  const entries = { [DB_KEY]: validCoins, [VALUE_HISTORY_KEY]: valueHistory };
   const theme = parsed.data.theme;
-  if(theme === 'light' || theme === 'dark') await applyTheme(theme);
+  if(theme === 'light' || theme === 'dark') entries['settings:theme'] = theme;
   const mr = parsed.data.missingRange;
   if(mr && Number.isFinite(mr.from)){
     const to = Number.isFinite(mr.to) ? mr.to : null; // null = aktuelles Jahr
-    if(to == null || mr.from <= to){
-      await Storage.set(MISSING_RANGE_KEY, { from: mr.from, to });
-    }
+    if(to == null || mr.from <= to) entries[MISSING_RANGE_KEY] = { from: mr.from, to };
   }
   if(isValidReminderDays(parsed.data.backupReminderDays)){
-    await Storage.set(REMINDER_DAYS_KEY, parsed.data.backupReminderDays);
+    entries[REMINDER_DAYS_KEY] = parsed.data.backupReminderDays;
   }
+  const previous = {};
+  for(const key of Object.keys(entries)) previous[key] = await Storage.get(key);
 
-  await renderDashboard();
-  await renderSammlung();
-  await renderFehlende();
-  await renderStatistiken();
-  await renderRangeSettings();
-
-  alert('Backup wurde wiederhergestellt.');
+  const writeAll = async (values) => {
+    hideToast();
+    await Storage.setMany(values);
+    applyTheme((await Storage.get('settings:theme')) || 'light');
+    await renderAll();
+    await renderRangeSettings();
+  };
+  await writeAll(entries);
+  showToast('Backup wiederhergestellt.', () => writeAll(previous), 30000);
 });
 
 /* ======================================================
@@ -1905,11 +2050,10 @@ document.getElementById('rangeSaveBtn').addEventListener('click', async () => {
     alert('"Von Jahr" muss kleiner oder gleich "Bis Jahr" sein.');
     return;
   }
+  hideToast();
   await Storage.set(MISSING_RANGE_KEY, { from, to });
   await renderRangeSettings();
-  await renderFehlende();
-  await renderDashboard();
-  await renderStatistiken();
+  await renderAll();
   alert('Sollbereich gespeichert.');
 });
 
@@ -1961,18 +2105,79 @@ function setupYearInputs(){
   document.getElementById('range-from').placeholder = JAHRGANG_MIN;
 }
 
+/* ======================================================
+   MELDUNG MIT "RÜCKGÄNGIG"
+   ====================================================== */
+let toastTimer = null;
+let toastUndo = null;
+
+function hideToast(){
+  clearTimeout(toastTimer);
+  toastUndo = null;
+  document.getElementById('toast').hidden = true;
+}
+function showToast(text, undo, durationMs){
+  hideToast();
+  toastUndo = undo;
+  document.getElementById('toastText').textContent = text;
+  document.getElementById('toast').hidden = false;
+  toastTimer = setTimeout(hideToast, durationMs);
+}
+document.getElementById('toastUndoBtn').addEventListener('click', async () => {
+  const undo = toastUndo;
+  hideToast();
+  if(undo) await undo();
+});
+
+/* ======================================================
+   ALLES NEU ZEICHNEN / TAGES- UND JAHRESWECHSEL
+   ====================================================== */
+async function renderAll(){
+  await renderSammlung();
+  await renderDashboard();
+  await renderFehlende();
+  await renderStatistiken();
+  storageFailed = false;
+  document.getElementById('storageError').hidden = true;
+}
+
+// Speicherfehler nur als Hinweisbox zeigen (ohne Meldungsfenster).
+async function loadAndRender(){
+  try{
+    applyTheme((await Storage.get('settings:theme')) || 'light');
+    await renderAll();
+    await renderRangeSettings();
+  }catch(e){
+    if(!(e instanceof StorageError)) throw e;
+    showStorageError();
+  }
+}
+document.getElementById('storageRetryBtn').addEventListener('click', loadAndRender);
+
+// Bleibt die App über Mitternacht oder Neujahr offen: aktuelles Jahr und
+// Backup-Erinnerung beim Zurückkehren nachführen.
+let activeDayKey = localDateKey();
+async function refreshIfNewDay(){
+  const today = localDateKey();
+  if(today === activeDayKey && !storageFailed) return;
+  activeDayKey = today;
+  JAHRGANG_MAX = new Date().getFullYear();
+  setupYearInputs();
+  await loadAndRender();
+}
+window.addEventListener('pageshow', refreshIfNewDay);
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible') refreshIfNewDay();
+});
+
 async function init(){
   updateTabbarHeightVar();
   setupYearInputs();
-  const savedTheme = await Storage.get('settings:theme');
-  applyTheme(savedTheme || 'light');
   navigate('dashboard');
-  await renderDashboard();
-  await renderSammlung();
-  await renderFehlende();
-  await renderStatistiken();
-  await renderRangeSettings();
+  await loadAndRender();
   await renderAppVersion();
+  // Bittet den Browser, die Daten nicht automatisch zu löschen (keine Garantie).
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 init();
 

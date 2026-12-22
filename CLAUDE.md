@@ -29,7 +29,7 @@
 | `CLAUDE.md` | Diese Datei |
 
 ## Pflicht bei jeder Änderung
-1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v26` → v27 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
+1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v27` → v28 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
 2. Syntaxprüfung des JS (z. B. `node --check` auf den extrahierten Script-Block).
 3. Wenn möglich Browsertest in iPhone-Grösse (Playwright, ca. 390×844).
 4. Offen sagen, was nicht getestet werden konnte. iOS-Verhalten (Safe-Area, Homescreen-App, Tastatur) ist in der Entwicklungsumgebung nicht testbar.
@@ -37,7 +37,10 @@
 6. Wird eine Funktion entfernt, alle Reste aufräumen (HTML, CSS, JS, Events, Storage-Keys, Texte).
 
 ## Datenmodell
-Speicher: IndexedDB, DB `muenzkabinettDB`, Object Store `kv`. Zugriff nur über `Storage.get(key)` / `Storage.set(key, value)`.
+Speicher: IndexedDB, DB `muenzkabinettDB`, Object Store `kv`. Zugriff nur über `Storage.get(key)` / `Storage.set(key, value)` / `Storage.setMany({key: value})` (eine Transaktion, alles oder nichts).
+- Fehler werden als `StorageError` geworfen (nach einmaligem Neuverbinden), nie als «keine Daten» behandelt. Sonst würde eine nicht lesbare Sammlung als leer gelten und überschrieben. `Storage.get` liefert `null` nur, wenn der Key wirklich fehlt.
+- Unbehandelte `StorageError` fängt der globale `unhandledrejection`-Handler ab: Meldung plus Fehlerbox mit «Erneut versuchen».
+- `navigator.storage.persist()` wird beim Start angefragt (keine Garantie).
 
 | Key | Inhalt |
 |---|---|
@@ -69,7 +72,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Pro Kombination (Nominal, Jahrgang) maximal 1 Münze: keine Dubletten, keine Anzahl. Prüfung im Formular und beim Speichern. Der Mehrfach-Modus überspringt Duplikate mit Meldung.
 - Jahrgangsgrenzen: min. 1850 (`JAHRGANG_MIN`), max. aktuelles Jahr (`JAHRGANG_MAX`).
 - Sollbereich: Standard 1850 bis aktuelles Jahr, unter "Mehr" einstellbar, nur innerhalb der Jahrgangsgrenzen. "Bis Jahr" leer = immer aktuelles Jahr (wächst beim Jahreswechsel mit). Er steuert Dashboard-Fortschritt, Fehlende, Statistik und das Jahrgangsraster in "Neue Münze".
-- Fortschritt je Münztyp = vorhandene / Jahre im Sollbereich. Der Gesamtfortschritt steht oberhalb davon.
+- Fortschritt je Münztyp = vorhandene / Jahre im Sollbereich. Der Gesamtfortschritt steht oberhalb davon. Prozente werden abgerundet (`percentOf`), 100 % heisst wirklich vollständig.
 - "Fehlende" = Jahre im Sollbereich ohne Münze.
 - Ansichten und Navigation:
   - Tabs: Übersicht, Sammlung, Fehlende, Mehr.
@@ -79,13 +82,15 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Fehlende: 7 Spalten, neueste Jahre zuoberst. Spaltenköpfe bleiben fix. Gleicher Kachelabstand, nur beim Dekadenwechsel (9→10) doppelter Abstand. Fehlendes Jahr antippen → Rückfrage → Münze wird erfasst (Dublettenprüfung, Scrollposition bleibt). Vorhandene Jahre reagieren nicht.
 - Fehlende-Liste teilen (Mehr → Export): `.txt` über das Teilen-Menü, je Nominal Anzahl und fehlende Jahre als Bereiche (z. B. `1850–1879, 1881`), Total.
 - Backup-Erinnerung: Hinweisbox mit Knopf «Backup erstellen» oben auf der Übersicht, wenn Münzen vorhanden und noch nie bzw. vor ≥ N Tagen gesichert (N unter Mehr einstellbar, 0 = aus). Unter Mehr → Backup steht das Datum des letzten Backups.
-- Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten). Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen.
+- Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten = Endziffer, neueste Dekade zuoberst, innerhalb der Dekade aufsteigend). Knöpfe unten fixiert. Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen. Beim Wechsel des Nominals bleibt der Jahrgang gewählt, ausser er ist dort schon vergeben.
+- Rückgängig (Meldung unten, nur im Arbeitsspeicher): nach dem Löschen 8 s, nach dem Wiederherstellen eines Backups 30 s. Jede weitere Datenänderung beendet die Möglichkeit.
+- Tages-/Jahreswechsel: `refreshIfNewDay()` führt beim Zurückkehren in die App `JAHRGANG_MAX` und die Backup-Erinnerung nach.
 - Statistik: Wertverlauf (ab 2 Datenpunkten, Tagesschlüssel in lokaler Zeit über `localDateKey()`, nicht UTC) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).
 - Entfernt, nicht wieder einbauen: Wunschliste, Fotos, Bemerkungen, Material/Merkmale, Bewertung, Gewinn/Verlust, Auswertungen, Kachel "Münztypen", "Zuletzt hinzugefügt".
 - Titel in der Kopfzeile überall nur "Münzsammlung", immer fix.
 - Schrift: Aptos als erste Wahl, Fallback Segoe UI / system-ui / -apple-system. Aptos ist nicht einbettbar und auf dem iPhone nicht vorhanden, dort greift der Fallback.
-- Design: Kupfer `#B5652D` / `#8A4C20` (Dark Mode `#D68A4C` / `#B5692B`), Hell-/Dunkelmodus per Schalter oben rechts.
-- Exporte: CSV (Semikolon, BOM), Excel als HTML-Tabelle mit `.xls`-Endung, PDF per `window.print()`. Spalten: Land, Nominalwert, Jahrgang, Münztyp, Effektiver Wert (CHF).
+- Design: Kupfer `#B5652D` / `#8A4C20` (Dark Mode `#D68A4C` / `#B5692B`), Hell-/Dunkelmodus per Schalter oben rechts. Schrift auf Kupfer über `--on-copper` (hell weiss, dunkel fast schwarz).
+- Exporte: CSV (Semikolon, BOM), Excel als HTML-Tabelle mit `.xls`-Endung, PDF selbst erzeugt (`buildCollectionPdf`, A4, Helvetica/WinAnsi, kein `window.print()`). Alle über `shareOrDownload()`. Spalten: Land, Nominalwert, Jahrgang, Münztyp, Effektiver Wert (CHF).
 - Backup: JSON in "Mehr". Wiederherstellen überschreibt nach Bestätigung alle Daten.
 
 ## Technische Grundregeln
@@ -94,7 +99,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Alles in einer `index.html`, ausser es gibt einen guten Grund.
 - Teilen unter iOS: `navigator.share({ files })` ohne `title` und `text`, über `shareOrDownload()`. Inhalte vorab bereithalten (`backupSource`), kein `await` vor dem Aufruf im Tipp-Handler.
 - `[hidden]{display:none !important;}` ist global gesetzt.
-- Service Worker: network-first für `index.html`/`manifest.json`, cache-first für Icons, `skipWaiting` + `clients.claim`. Beim fetch von `index.html` `cache: 'no-store'` verwenden (Abruf per URL, nur erfolgreiche Antworten cachen).
+- Service Worker: network-first für `index.html`/`manifest.json`, cache-first für Icons, `skipWaiting` + `clients.claim`. Beim fetch von `index.html` `cache: 'no-store'` verwenden (Abruf per URL, nur erfolgreiche Antworten cachen). Nach 4 s ohne Antwort wird die gespeicherte Version geladen.
 
 ## iOS-Erkenntnisse
 - `apple-mobile-web-app-status-bar-style` = `default`, weil `black-translucent` seit iOS 26.1 fehlerhaft ist.
@@ -114,7 +119,8 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 ## Bekannte offene Punkte und Einschränkungen
 - Seit v25 umgestellt, auf dem iPhone noch nicht bestätigt:
   - `status-bar-style` = `default` (vorher `black-translucent`). Topbar-Position unter der Statusleiste prüfen.
-  - Backup und Fehlende-Liste per Teilen-Menü.
+  - Backup, Fehlende-Liste, CSV, Excel und PDF per Teilen-Menü.
+  - Seitenposition nach dem Schliessen der Tastatur (seit v27 bleibt sie stehen).
 - Ein vor v25 gespeicherter Sollbereich hat eine feste "Bis"-Zahl. Er wächst erst mit, wenn "Bis Jahr" einmal geleert und gespeichert wird.
 - Layout, nie bestätigt gelöst:
   - Fusszeile in "Sammlung" vs. andere Ansichten.

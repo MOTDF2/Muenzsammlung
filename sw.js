@@ -6,7 +6,7 @@
 // Verbindung auf den Cache zurückfallen). Reine Assets (Icons) bleiben
 // Cache-First, da sie sich praktisch nie ändern. So kommen Updates zuverlässig
 // an, auch wenn die App bereits als Homescreen-Icon installiert ist.
-const CACHE_NAME = 'muenzsammlung-v26';
+const CACHE_NAME = 'muenzsammlung-v27';
 const NETWORK_FIRST = ['./', './index.html', './manifest.json'];
 const ASSETS = [
   './',
@@ -18,7 +18,7 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
@@ -38,22 +38,31 @@ function isNetworkFirstRequest(request){
   return request.mode === 'navigate' || NETWORK_FIRST.some(p => path === p || url.pathname.endsWith('index.html'));
 }
 
+const NETWORK_TIMEOUT_MS = 4000;
+
 self.addEventListener('fetch', (event) => {
+  if(event.request.method !== 'GET') return;
   if(isNetworkFirstRequest(event.request)){
-    event.respondWith(
-      // cache: 'no-store' umgeht den HTTP-Cache des Browsers, damit Updates
-      // sofort ankommen. Abruf per URL, weil ein Request mit mode 'navigate'
-      // nicht in allen Browsern mit zusätzlichen Optionen kopiert werden kann.
-      fetch(event.request.url, { cache: 'no-store', credentials: 'same-origin' })
-        .then((response) => {
-          if(response.ok){
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
-    );
+    // cache: 'no-store' umgeht den HTTP-Cache des Browsers, damit Updates
+    // sofort ankommen. Abruf per URL, weil ein Request mit mode 'navigate'
+    // nicht in allen Browsern mit zusätzlichen Optionen kopiert werden kann.
+    const network = fetch(event.request.url, { cache: 'no-store', credentials: 'same-origin' })
+      .then(async (response) => {
+        if(response.ok){
+          const copy = response.clone();
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, copy).catch(() => {});
+        }
+        return response;
+      });
+    const fromCache = () => caches.match(event.request).then((cached) => cached || caches.match('./index.html'));
+    // Schwaches Netz: nach NETWORK_TIMEOUT_MS die gespeicherte Version nehmen.
+    // Der Abruf läuft weiter und aktualisiert den Cache für den nächsten Start.
+    const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS))
+      .then(fromCache)
+      .then((cached) => cached || network);
+    event.waitUntil(network.catch(() => {}));
+    event.respondWith(Promise.race([network, timeout]).catch(() => fromCache().then((cached) => cached || Response.error())));
     return;
   }
 
