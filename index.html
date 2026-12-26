@@ -283,6 +283,7 @@
   .export-btn{text-align:center;}
 
   /* --- Balkenliste (Statistik: Anzahl Münzen pro Jahrgang) --- */
+  .breakdown-row.none-minted{opacity:.5;}
   .breakdown-list{
     background:var(--surface); border:1px solid var(--border); border-radius:16px;
     padding:6px 16px; margin-bottom:6px;
@@ -1334,30 +1335,31 @@ function renderValueChart(history){
 }
 
 function renderCountByYear(coins, range){
-  const counts = new Map();
-  coins.forEach(c => {
-    if(c.jahrgang == null) return;
-    counts.set(c.jahrgang, (counts.get(c.jahrgang) || 0) + 1);
-  });
+  // Je Jahrgang: vorhandene von geprägten Nominalen. Voller Balken = vollständig.
+  const progs = SWISS_COIN_TYPES.map(t => computeSeriesProgress(t.label, range, coins));
 
   // Alle Jahre im Sollbereich, neueste zuoberst (auch Jahre ohne Münze)
   const rows = [];
   for(let y = range.to; y >= range.from; y--){
-    const count = counts.get(y) || 0;
-    rows.push({ label: String(y), count });
+    const cells = progs.map(p => p.years[y - range.from]);
+    const target = cells.filter(c => c.minted).length;
+    const owned = cells.filter(c => c.minted && c.owned).length;
+    const extra = cells.filter(c => !c.minted && c.owned).length;
+    rows.push({ year: y, target, owned, extra });
   }
 
-  const container = document.getElementById('countByYearList');
-  const maxCount = Math.max(...rows.map(r => r.count), 1);
-  container.innerHTML = rows.map(r => `
-    <div class="breakdown-row">
+  document.getElementById('countByYearList').innerHTML = rows.map(r => {
+    const text = r.target ? `${r.owned} von ${r.target} Münze${r.target === 1 ? '' : 'n'}` : 'nicht geprägt';
+    const extra = !r.extra ? '' : r.target ? ` (+${r.extra} nicht geprägt)` : ` (${r.extra} erfasst)`;
+    return `
+    <div class="breakdown-row${r.target ? '' : ' none-minted'}">
       <div class="brow-top">
-        <div class="brow-label">${r.label}</div>
-        <div class="brow-value">${r.count} Münze${r.count === 1 ? '' : 'n'}</div>
+        <div class="brow-label">${r.year}</div>
+        <div class="brow-value">${text}${extra}</div>
       </div>
-      <div class="brow-bar-bg"><div class="brow-bar-fill" style="width:${(r.count / maxCount * 100).toFixed(1)}%"></div></div>
-    </div>
-  `).join('');
+      ${r.target ? `<div class="brow-bar-bg"><div class="brow-bar-fill" style="width:${(r.owned / r.target * 100).toFixed(1)}%"></div></div>` : ''}
+    </div>`;
+  }).join('');
 }
 
 async function renderStatistiken(){
