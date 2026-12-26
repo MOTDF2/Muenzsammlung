@@ -29,7 +29,7 @@
 | `CLAUDE.md` | Diese Datei |
 
 ## Pflicht bei jeder Änderung
-1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v28` → v29 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
+1. `CACHE_NAME` in `sw.js` erhöhen (aktuell `muenzsammlung-v29` → v30 usw.). Das ist die einzige Versionsnummer. Das UI zeigt sie unter "Mehr → App-Version" an (liest den Cache-Namen per `caches.keys()`, keine zweite Stelle pflegen).
 2. Syntaxprüfung des JS (z. B. `node --check` auf den extrahierten Script-Block).
 3. Wenn möglich Browsertest in iPhone-Grösse (Playwright, ca. 390×844).
 4. Offen sagen, was nicht getestet werden konnte. iOS-Verhalten (Safe-Area, Homescreen-App, Tastatur) ist in der Entwicklungsumgebung nicht testbar.
@@ -89,7 +89,7 @@ Backup-JSON: `{version:1, exportedAt, data:{coins, valueHistory, theme, missingR
 - Neue Münze: erst Münztyp (7 Kacheln in einer Zeile), dann Jahrgangsraster (10 Spalten = Endziffer, neueste Dekade zuoberst, innerhalb der Dekade aufsteigend). Knöpfe unten fixiert. Vorhandene Jahrgänge sind ausgegraut, Auswahlfarben wie sonst. Mehrfachauswahl nur beim Neuerfassen. Bearbeiten = Einzelauswahl mit Löschen. Beim Wechsel des Nominals bleibt der Jahrgang gewählt, ausser er ist dort schon vergeben oder nicht geprägt.
 - Rückgängig (Meldung unten, nur im Arbeitsspeicher): nach dem Löschen 8 s, nach dem Wiederherstellen eines Backups 30 s. Jede weitere Datenänderung beendet die Möglichkeit.
 - Tages-/Jahreswechsel: `refreshIfNewDay()` führt beim Zurückkehren in die App `JAHRGANG_MAX` und die Backup-Erinnerung nach.
-- Statistik: Wertverlauf (ab 2 Datenpunkten, Tagesschlüssel in lokaler Zeit über `localDateKey()`, nicht UTC) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0).
+- Statistik: Wertverlauf (ab 2 Datenpunkten, Tagesschlüssel in lokaler Zeit über `localDateKey()`, nicht UTC) und "Anzahl Münzen pro Jahrgang" (absteigend, alle Jahre im Sollbereich, auch mit 0). Anzeige «x von y Münzen», y = in diesem Jahr geprägte Nominale; voller Balken = vollständig. Jahre ganz ohne Prägung: blass, «nicht geprägt», ohne Balken.
 - Entfernt, nicht wieder einbauen: Wunschliste, Fotos, Bemerkungen, Material/Merkmale, Bewertung, Gewinn/Verlust, Auswertungen, Kachel "Münztypen", "Zuletzt hinzugefügt".
 - Titel in der Kopfzeile überall nur "Münzsammlung", immer fix.
 - Schrift: Aptos als erste Wahl, Fallback Segoe UI / system-ui / -apple-system. Aptos ist nicht einbettbar und auf dem iPhone nicht vorhanden, dort greift der Fallback.
